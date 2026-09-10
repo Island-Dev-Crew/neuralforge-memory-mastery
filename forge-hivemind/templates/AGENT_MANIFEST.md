@@ -1,24 +1,10 @@
-# Agent Manifest: {AGENT_ID}
-- **Runtime**: {RUNTIME}
-- **Role**: {CONDUCTOR|WORKER|PEER|OBSERVER}
-- **Registered**: {ISO-8601}
-- **Status**: {ACTIVE|INACTIVE}
-- **Memory Root**: {path to agent's 6-layer memory root}
+# Agent review record
 
-## Capabilities
-- Hooks: {yes|no}
-- Shell: {yes|no}
-- Compile Pipeline: {yes|no}
-- LLM Access: {yes|no — for compilation}
+- Attributable principal: unknown
+- Host/runtime and authentication evidence: unverified
+- Coordination role: observer
+- Approved exact tenant/project scopes: none
+- Source admission and retention policy: pending review
+- Transport, replay and deletion evidence: not performed
 
-## Owned Domains
-- {domain_1}: {description}
-- {domain_2}: {description}
-
-## Session History
-| Date | Sessions | Events Emitted | Conflicts |
-|------|----------|----------------|-----------|
-| {date} | {N} | {N} | {N} |
-
-## Notes
-{Any special configuration, quirks, or constraints for this agent}
+Membership, role and model family confer no memory or tool permission.

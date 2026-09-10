@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "principals": {
+    "demo-reader": [
+      {
+        "tenant": "demo",
+        "project": "sample"
+      }
+    ]
+  }
+}

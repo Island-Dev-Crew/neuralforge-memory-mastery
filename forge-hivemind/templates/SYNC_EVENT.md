@@ -1,24 +1,13 @@
-# Sync Event: {EVENT_ID}
-- **Agent**: {source agent-id}
-- **Time**: {ISO-8601}
-- **Type**: {CREATE|UPDATE|DELETE|PROMOTE|CONFLICT_RESOLVED}
-- **Domain**: {affected domain}
-- **Target**: {file path modified}
-- **Status**: {PENDING|PROCESSED|CONFLICT}
+# Proposed transfer review
 
-## Change Summary
-{One paragraph describing what changed and why}
+Not an authenticated transport event.
 
-## Diff
-- **Before**: {previous value, or "new" for creates}
-- **After**: {new value, or "removed" for deletes}
+- Source principal and destination principal:
+- Exact tenant/project:
+- Source record IDs, hashes and roots:
+- Authority and retention ceilings:
+- Explicit transfer approval reference:
+- Transport/replay verification: not performed
+- Remote deletion inventory:
 
-## Partition Check
-- Domain owner: {agent-id}
-- Source is owner: {yes|no}
-- If no → reclassified as: PROPOSAL
-
-## Processing Log
-| Agent | Processed At | Action | Result |
-|-------|-------------|--------|--------|
-| {id} | {timestamp} | {MERGED|SKIPPED|CONFLICTED} | {notes} |
+No automatic import, cross-scope derivation, peer authentication or sync completion is implemented by this template.

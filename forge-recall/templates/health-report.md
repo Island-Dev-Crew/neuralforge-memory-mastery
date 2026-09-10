@@ -1,32 +1,11 @@
-# Memory Health Report
-- **Run Date**: {ISO-8601}
-- **Runtime**: {RUNTIME}
-- **Overall**: {HEALTHY|DEGRADED|CRITICAL}
+# health report — structural coverage
 
-## Layer Scores
-| Layer | Name | Score | Status |
-|-------|------|-------|--------|
-| 1 | ROUTING | {0-100} | {OK|WARN|FAIL} |
-| 2 | CAPTURE | {0-100} | {OK|WARN|FAIL} |
-| 3 | COMPILE | {0-100} | {OK|WARN|FAIL} |
-| 4 | DURABLE | {0-100} | {OK|WARN|FAIL} |
-| 5 | GRAPH | {0-100} | {OK|WARN|FAIL} |
-| 6 | RECALL | {0-100} | {OK|WARN|FAIL} |
+- Evaluated root and clock:
+- Command and exact JSON status:
+- Records checked and invalid/incomplete surfaces:
+- Exact-key conflict candidates (not semantic proof):
+- Source/validity questions requiring owner review:
+- Writes performed and rollback snapshot:
+- Not checked: writer authentication, host enforcement, semantic truth, model behavior, remote replicas, cross-model certification.
 
-## Check Results
-| Check | Status | Count | Severity |
-|-------|--------|-------|----------|
-| Orphan | {PASS|WARN} | {n} | WARNING |
-| Stale | {PASS|INFO} | {n} | INFO |
-| Contradiction | {PASS|FAIL} | {n} | ERROR |
-| Gap | {PASS|WARN} | {n} | WARNING |
-| Broken Link | {PASS|FAIL} | {n} | ERROR |
-| Bloat | {PASS|WARN} | {n} | varies |
-
-## Recommended Actions
-1. {action}
-
-## Delta from Previous
-- Previous score: {N}
-- Current score: {N}
-- Change: {+/-N}
+Never convert an empty or incomplete audit into a health, governance or security pass. Keep private bodies and deletion needles out of the report.

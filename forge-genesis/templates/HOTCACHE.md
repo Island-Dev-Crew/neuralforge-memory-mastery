@@ -1,7 +1,3 @@
-# HOT CACHE — Instant Recall (Layer 6)
-# Max 500 chars | Auto-rebuilt after each compilation
-# Injected at session start for immediate context
+# Derived recall cache proposal
 
-<!-- FORGE:GENESIS:HOTCACHE:START -->
-No concepts compiled yet. This cache populates automatically after your first compilation cycle. Run scripts/compile.sh after logging at least one session.
-<!-- FORGE:GENESIS:HOTCACHE:END -->
+No cache is automatically populated or injected by 2.2.0. A cache containing memory must have its own sidecar, preserved lineage and scope/retention ceilings, and must pass scoped selection. Routing notes may contain pointers only.

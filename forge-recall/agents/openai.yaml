@@ -1,0 +1,4 @@
+interface:
+  display_name: "Forge recall"
+  short_description: "Local agent-memory contracts and evidence-aware workflows"
+  default_prompt: "Use $forge-recall to review the explicitly scoped local memory task."

@@ -1,79 +1,99 @@
 {
   "name": "forge-hivemind",
-  "version": "2.0.0",
-  "description": "Memory governance: cross-agent and cross-family memory consensus — shared registry, conflict resolution, sync verification, and a portable trust trail on every memory unit; vendor-neutral by design",
+  "version": "2.2.0",
+  "description": "Local multi-agent memory registry, scoped evidence and lineage review.",
   "author": "NeuralForge / Island Dev Crew LLC",
   "license": "MIT",
-  "mode": "sync",
+  "repository": "https://github.com/Island-Dev-Crew/neuralforge-memory-mastery",
   "collection": "neuralforge-memory-mastery",
   "entry": "SKILL.md",
   "install": "INSTALL_PROMPT.md",
   "skills": [
-    "skills/registry-manager.md",
-    "skills/consensus-engine.md",
-    "skills/partition-router.md",
-    "skills/sync-gateway.md",
-    "skills/conflict-resolver.md",
     "skills/collective-learner.md",
-    "skills/memory-engineer.md"
+    "skills/conflict-resolver.md",
+    "skills/consensus-engine.md",
+    "skills/memory-engineer.md",
+    "skills/partition-router.md",
+    "skills/registry-manager.md",
+    "skills/sync-gateway.md"
   ],
   "scripts": [
+    "scripts/conflict-report.sh",
     "scripts/detect-runtime.sh",
+    "scripts/memory_tool.py",
     "scripts/registry-init.sh",
-    "scripts/sync-check.sh",
-    "scripts/conflict-report.sh"
+    "scripts/sync-check.sh"
   ],
   "templates": [
-    "templates/REGISTRY.md",
     "templates/AGENT_MANIFEST.md",
     "templates/CONFLICT_LOG.md",
-    "templates/SYNC_EVENT.md"
+    "templates/REGISTRY.md",
+    "templates/SYNC_EVENT.md",
+    "templates/memory-unit.md"
   ],
+  "references": [
+    "docs/ARCHITECTURE.md",
+    "docs/adapters.md",
+    "docs/memory-contract.md",
+    "docs/migration.md",
+    "docs/research-basis.md",
+    "docs/workflows.md"
+  ],
+  "examples": [
+    "examples/conductor-pattern.md",
+    "examples/peer-swarm.md",
+    "examples/sample-workspace/.forge/access.json",
+    "examples/sample-workspace/memory/wiki/service.md",
+    "examples/sample-workspace/memory/wiki/service.md.memory.json"
+  ],
+  "packaging": {
+    "standalone": true,
+    "shared_tool": "scripts/memory_tool.py",
+    "canonical_source": "forge-genesis/scripts/memory_tool.py",
+    "sync_rule": "Identical copies checked by collection tests; no runtime parent dependency.",
+    "license_file": "LICENSE",
+    "ui_metadata": "agents/openai.yaml"
+  },
+  "requirements": {
+    "python": ">=3.10",
+    "dependencies": [],
+    "network_required": false
+  },
   "supported_runtimes": [
-    "openclaw",
-    "claude-code",
-    "hermes",
-    "agent-zero",
-    "nemoclaw",
-    "paperclip",
     "generic"
   ],
-  "coordination_model": {
-    "roles": [
-      "CONDUCTOR",
-      "WORKER",
-      "PEER",
-      "OBSERVER"
-    ],
-    "merge_strategies": [
-      "conductor-wins",
-      "last-write-wins",
-      "merge-both",
-      "human-review"
-    ],
-    "sync_method": "file-based-events",
-    "conflict_escalation": "human-always-available"
+  "native_runtime_adapters": "not_implemented",
+  "memory_model": {
+    "schema_version": "2.2",
+    "layers": [
+      "ROUTING",
+      "CAPTURE",
+      "COMPILE",
+      "DURABLE",
+      "GRAPH",
+      "RECALL"
+    ]
   },
-  "prerequisites": [
-    "forge-genesis OR forge-recall installed on each agent",
-    "shared filesystem access between agents"
-  ],
   "constraints": {
+    "explicit_absolute_root": true,
+    "default_deny": true,
+    "owner_approval_for_writes": true,
     "max_skill_lines": 70,
-    "pointer_first": true,
-    "human_approval_required": true,
-    "max_retry_loops": 3,
-    "min_pattern_agents": 3,
-    "max_pending_events": 50
+    "automatic_cloud_export": false,
+    "legacy_migration": "dry_run_only",
+    "existing_source_bytes": "preserved"
   },
-  "related_packages": [
-    "forge-recall",
-    "forge-genesis"
-  ],
-  "positioning": "memory-governance",
-  "vocabulary": [
-    "memory governance",
-    "trust-scored memory",
-    "cross-family memory consensus"
-  ]
+  "coverage": {
+    "structural_contracts": true,
+    "cli_scope_selection": true,
+    "writer_authentication": false,
+    "host_runtime_enforcement": false,
+    "semantic_validation": false,
+    "remote_erasure": false,
+    "cross_model_security_2_5": "not_performed"
+  },
+  "research_grounding": {
+    "source": "docs/research-basis.md",
+    "benchmark_reproduction": "not_performed"
+  }
 }

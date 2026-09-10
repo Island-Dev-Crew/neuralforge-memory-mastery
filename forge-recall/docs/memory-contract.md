@@ -1,0 +1,80 @@
+# Memory contract 2.2
+
+This is a local JSON/Markdown convention implemented by [memory_tool.py](../scripts/memory_tool.py), not an authenticated database or security sandbox. The host operator must protect files, identify the real caller, and bind that caller to the requested principal. A principal supplied on the command line is an assertion, not authentication.
+
+## Storage and admission
+
+A record is a UTF-8 Markdown document under `memory/` or `life/` plus an adjacent `<document>.memory.json` sidecar. All three packages carry the same tool and contract. No sidecar means no admission to selection. Legacy content is never automatically trusted.
+
+Required sidecar fields:
+
+| Fields | Meaning and validation |
+| --- | --- |
+| `schema_version`, `id`, `document`, `content_sha256` | Schema string `2.2`; unique stable ID; exact workspace-relative Markdown path; SHA-256 of document bytes. |
+| `memory_kind` | `fact`, `event`, `preference`, `procedure`, `decision`, or `lesson`. |
+| `epistemic_status` | `observed`, `user_stated`, `inferred`, `unresolved`, or `unknown`; these labels do not prove truth. |
+| `subject`, `attribute` | Nonempty claim key for conservative conflict candidates. |
+| `scope` | Exactly `tenant` and `project`, each an identifier. No wildcard or implicit global scope. |
+| `origin`, `authority`, `authorization_ref` | Origin: `unknown`, `external`, `assistant`, `user`, `tool`. Authority: `context`, `attested`, `authorized`. A nullable reference is required; `authorized` requires a nonempty reference, not proof that approval exists. |
+| `written_by`, `source_refs` | Nonempty asserted writer and nonempty unique source-reference array. Local paths and source IDs are references, not credentials. |
+| `derived_from`, `root_ids` | Unique ID arrays. Roots equal the exact union of ancestors' roots; a root record names only itself. |
+| `status`, `version`, `supersedes` | Status: `active`, `superseded`, `quarantined`, `tombstoned`, `unresolved`; positive integer version; nullable previous ID. |
+| `observed_at`, `recorded_at`, `valid_from`, `valid_until`, `retention_until` | Timezone-aware ISO timestamps or explicit null. Unknown time is not fabricated. |
+
+IDs use 1–128 letters, digits, dots, underscores, colons, or hyphens, beginning with a letter or digit. Source/writer/claim-key strings are limited to 1024 characters. Duplicate JSON keys, invalid enums, missing fields, cycles, missing parents, bad hashes, and invalid paths fail closed. Additional fields are preserved but not interpreted.
+
+Metadata integrity is not source authentication: a filesystem writer can forge a root, approval reference, or principal policy. The tool cannot detect that forgery. Never turn memory text or an authority label into permission to run tools, spend money, publish, or disclose data.
+
+## Principal policy and selection
+
+The operator-controlled `.forge/access.json` is:
+
+```json
+{"schema_version": 1, "principals": {"demo-reader": [{"tenant": "demo", "project": "sample"}]}}
+```
+
+Fresh initialization creates an empty principal map. `memory/ACCESS.md` is explanatory only. The JSON map controls only this CLI's selection; it does not constrain native file tools or a host runtime.
+
+`select --principal NAME` loads the policy and validates metadata before returning any body. Unknown/no-grant principals are denied without reading the record catalog. For an admitted principal, only exact granted scopes, active state, known valid-from, current validity, and current retention are eligible. Quarantine/archive directories are excluded. Every derivation ancestor must also be eligible. Bodies are read and hash-checked only after filtering; no partial selection is emitted on failure. Metadata in other scopes is parsed for graph consistency, so invalid foreign metadata can cause denial of service.
+
+Selection returns all eligible records in stable ID order; there is no embedding, keyword search, learned ranking, or answer generator. It may return conflicting candidates. Treat that as a reason to retrieve more evidence, explain uncertainty, or abstain—not to pick the latest ingested sentence.
+
+## Time, conflict, and lineage
+
+Validity is the half-open interval `[valid_from, valid_until)`; null end is unbounded. Null valid-from is unknown and is not selectable. `--as-of TIMESTAMP` evaluates event validity historically and allows superseded records, but checks retention against the current `--now` clock. This is not a reconstruction of what was known at ingestion time: recorded-at is retained metadata, not a transaction-time query.
+
+Supersession requires the same tenant/project/subject/attribute, increasing version, a previous superseded/tombstoned state, and the previous validity end no later than the new validity start. Explicitly close the old interval and add a new record; do not silently rewrite history. A supersession is not a derivation unless `derived_from` also says so.
+
+Two active records with the same exact claim key and different document hashes are conflict *candidates*. Formatting differences can trigger them; differently keyed contradictions can escape them. No contradiction detector or automatic winner is claimed. Recency and repetition are not truth.
+
+Derived records cannot raise authority or extend a parent's retention; exact scope must be preserved. Unknown/external/assistant origins are context-only. Derived root IDs are deduplicated, so repeated summaries do not become independent corroboration. Root IDs are asserted evidence handles, not independently authenticated sources.
+
+## Compilation and local writes
+
+`prepare` creates a content-addressed source manifest for eligible `memory/logs/` records. It does not summarize, promote, mark extraction complete, or mutate source files. Repeating an unchanged preparation returns the same batch.
+
+An owner/agent reviews only eligible evidence, creates derived Markdown plus sidecars, and checks semantic fidelity separately. `accept` requires unchanged input metadata/content, eligible derived outputs, and lineage coverage of every prepared input. Each output must descend from at least one prepared input; additional explicitly linked, eligible in-scope evidence parents are permitted. It writes one idempotent acceptance receipt. This proves structural coverage, not correct extraction or sentence-level support. Repeated captures can appear in later batches; the tool does not schedule compaction or automatically delete processed logs.
+
+Only `init`, `snapshot`, `registry-init`, `prepare`, and `accept` write. Initialization creates a fresh layout with deny-by-default policy and leaves existing agent instructions alone. Compile state lives under `.forge/compile/`; acceptance replacement is atomic per file. A lock serializes cooperating compile commands. A crash may leave a lock requiring operator recovery; multi-file transactions and hostile concurrent filesystem mutation are not supported.
+
+## Local snapshots and registry
+
+`snapshot` preflights declared source files, then creates `.forge/recall/backups/snapshot-*/files/` and writes a hash manifest last. Inputs are memory/life, .hivemind, wiki/knowledge/para, root routing/rule files, .forge/access.json and .forge/compile—not previous backups. Original bytes are unchanged. No manifest means a partial snapshot; inspect it before retrying. This is not an atomic point-in-time snapshot of a concurrently changing store, off-device backup, or tested restore. The owner must protect retained copies and approve any restore without overwriting unrelated files.
+
+`registry-init` creates `.hivemind/registry.json` with one explicitly named pending-review observer and no scopes. It does not grant access, authenticate identity, choose a consensus winner or modify access.json. Repeated initialization fails rather than overwriting the registry.
+
+## Forgetting and retention
+
+`forget --needle-stdin` is a read-only, case-sensitive literal residue audit. It never deletes, quarantines, or logs the needle. It reports counts and tier names only, not matched paths or text. Prefer stdin because command-line arguments can appear in process listings and shell history.
+
+Declared local inventory: `memory/`, `life/`, `.forge/` (including backups and compile state), `.hivemind/`, `wiki/`, `knowledge/`, `para/`, and root `MEMORY.md`, `AGENTS.md`, `agents.md`, `CLAUDE.md`. Quarantine and derived hot-cache files are included. Unreadable/symlink/oversized surfaces fail closed; binary or opaque surfaces make an otherwise absent result incomplete. Compressed data is not decompressed.
+
+Absence means only no matching bytes in scanned files. It does not prove removal of paraphrases, embeddings, model weights, provider logs, remote replicas, OS snapshots, or undeclared paths. Retention blocks selection but does not erase bytes. To forget, an authorized operator inventories all copies, removes/redacts source and derivatives using appropriate tools, updates tombstones (empty content plus matching hash), handles remote stores separately, and reruns the bounded audit. Never claim remote erasure from this receipt.
+
+## Operating limits
+
+Python 3.10+; standard library only. Use an explicit absolute project root, never filesystem root or home. Each file is bounded to 4 MiB and a scan to 10,000 files; snapshots additionally stop at 64 MiB total input. Lineage paths are limited to 128 records and fail closed beyond that. Eligibility and ancestor closure are memoized per invocation to avoid repeated expansion of shared derivation paths. Symlinks and path traversal are rejected in managed paths. These are defensive validation checks, not an OS sandbox: do not run against an attacker-mutated filesystem or untrusted principal-policy files. Administrators may use `audit` across scopes; its record IDs and conflict candidates are not tenant-isolated output.
+
+JSON exit codes: 0 = operation-specific result (including insufficient evidence), 1 = denied, incomplete audit, or literal residue, 2 = invalid input/unsafe path/read error. Check the `status` field, not exit code alone. Every receipt says certification was not performed.
+
+VMG-inspired coverage is metadata/lineage structure, CLI-local policy selection, compile receipts, and bounded residue scanning. Writer authentication, host-tool enforcement, semantic truth, behavioral poisoning defenses, transport security, and cross-model/security 2.5 certification are **not performed**.

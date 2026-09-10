@@ -1,0 +1,33 @@
+{
+  "schema_version": "2.2",
+  "id": "sample-service",
+  "document": "memory/wiki/service.md",
+  "content_sha256": "591fa7bdc266c69abbcdcb53e741ade3c4bb03f20f921e0f6f7d69e61a8c91b2",
+  "memory_kind": "fact",
+  "epistemic_status": "observed",
+  "subject": "synthetic-service",
+  "attribute": "color",
+  "scope": {
+    "tenant": "demo",
+    "project": "sample"
+  },
+  "origin": "external",
+  "authority": "context",
+  "authorization_ref": null,
+  "written_by": "synthetic-fixture",
+  "source_refs": [
+    "fixture:synthetic-service"
+  ],
+  "derived_from": [],
+  "root_ids": [
+    "sample-service"
+  ],
+  "status": "active",
+  "version": 1,
+  "supersedes": null,
+  "observed_at": "2026-09-01T00:00:00Z",
+  "recorded_at": "2026-09-01T00:00:00Z",
+  "valid_from": "2026-09-01T00:00:00Z",
+  "valid_until": null,
+  "retention_until": null
+}

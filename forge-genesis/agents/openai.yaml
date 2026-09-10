@@ -1,0 +1,4 @@
+interface:
+  display_name: "Forge genesis"
+  short_description: "Local agent-memory contracts and evidence-aware workflows"
+  default_prompt: "Use $forge-genesis to review the explicitly scoped local memory task."

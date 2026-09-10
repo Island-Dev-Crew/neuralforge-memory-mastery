@@ -1,54 +1,80 @@
 {
   "name": "forge-genesis",
-  "version": "2.1.0",
-  "description": "Memory governance: bootstraps a complete governed 6-layer memory system on any fresh agent, wrapping whatever storage primitive is present (markdown, Anthropic Memory Tool, vector DB) — vendor-neutral by design",
+  "version": "2.2.0",
+  "description": "Fresh local agent-memory setup and explicit evidence contracts.",
   "author": "NeuralForge / Island Dev Crew LLC",
   "license": "MIT",
-  "mode": "install",
+  "repository": "https://github.com/Island-Dev-Crew/neuralforge-memory-mastery",
   "collection": "neuralforge-memory-mastery",
   "entry": "SKILL.md",
   "install": "INSTALL_PROMPT.md",
   "skills": [
     "skills/agent-detector.md",
-    "skills/version-checker.md",
-    "skills/scaffold-builder.md",
-    "skills/hook-wirer.md",
     "skills/compiler-builder.md",
+    "skills/hook-wirer.md",
     "skills/lint-scheduler.md",
-    "skills/voice-memory.md",
-    "skills/vision-memory.md",
     "skills/memory-engineer.md",
-    "skills/vmg-guardian.md"
+    "skills/scaffold-builder.md",
+    "skills/version-checker.md",
+    "skills/vision-memory.md",
+    "skills/vmg-guardian.md",
+    "skills/voice-memory.md"
   ],
   "scripts": [
-    "scripts/detect-runtime.sh",
-    "scripts/scaffold.sh",
-    "scripts/wire-hooks.sh",
     "scripts/activate.sh",
-    "scripts/vmg-check.sh"
+    "scripts/detect-runtime.sh",
+    "scripts/memory_tool.py",
+    "scripts/scaffold.sh",
+    "scripts/vmg-check.sh",
+    "scripts/wire-hooks.sh"
   ],
   "templates": [
-    "templates/MEMORY.md",
+    "templates/ACCESS.md",
     "templates/AGENTS.md",
-    "templates/PARA.md",
-    "templates/daily-note.md",
-    "templates/concept.md",
     "templates/HOTCACHE.md",
+    "templates/MEMORY.md",
+    "templates/PARA.md",
     "templates/WORKSPACE_MEMORY.md",
-    "templates/ACCESS.md"
+    "templates/concept.md",
+    "templates/daily-note.md",
+    "templates/memory-unit.md",
+    "templates/voice-profile.md"
   ],
+  "references": [
+    "docs/ARCHITECTURE.md",
+    "docs/adapters.md",
+    "docs/memory-contract.md",
+    "docs/migration.md",
+    "docs/research-basis.md",
+    "docs/workflows.md"
+  ],
+  "examples": [
+    "examples/fresh-claude-code.md",
+    "examples/fresh-generic.md",
+    "examples/sample-workspace/.forge/access.json",
+    "examples/sample-workspace/memory/wiki/service.md",
+    "examples/sample-workspace/memory/wiki/service.md.memory.json"
+  ],
+  "packaging": {
+    "standalone": true,
+    "shared_tool": "scripts/memory_tool.py",
+    "canonical_source": "forge-genesis/scripts/memory_tool.py",
+    "sync_rule": "Identical copies checked by collection tests; no runtime parent dependency.",
+    "license_file": "LICENSE",
+    "ui_metadata": "agents/openai.yaml"
+  },
+  "requirements": {
+    "python": ">=3.10",
+    "dependencies": [],
+    "network_required": false
+  },
   "supported_runtimes": [
-    "openclaw",
-    "claude-code",
-    "hermes",
-    "agent-zero",
-    "nemoclaw",
-    "paperclip",
     "generic"
   ],
+  "native_runtime_adapters": "not_implemented",
   "memory_model": {
-    "layers": 6,
-    "names": [
+    "schema_version": "2.2",
+    "layers": [
       "ROUTING",
       "CAPTURE",
       "COMPILE",
@@ -58,25 +84,25 @@
     ]
   },
   "constraints": {
+    "explicit_absolute_root": true,
+    "default_deny": true,
+    "owner_approval_for_writes": true,
     "max_skill_lines": 70,
-    "pointer_first": true,
-    "non_destructive": true,
-    "human_approval_required": true,
-    "max_retry_loops": 3,
-    "never_overwrite_existing": true
+    "automatic_cloud_export": false,
+    "legacy_migration": "dry_run_only",
+    "existing_source_bytes": "preserved"
   },
-  "related_packages": [
-    "forge-recall",
-    "forge-hivemind"
-  ],
-  "positioning": "memory-governance",
-  "vocabulary": [
-    "memory governance",
-    "trust-scored memory",
-    "cross-family memory consensus"
-  ],
+  "coverage": {
+    "structural_contracts": true,
+    "cli_scope_selection": true,
+    "writer_authentication": false,
+    "host_runtime_enforcement": false,
+    "semantic_validation": false,
+    "remote_erasure": false,
+    "cross_model_security_2_5": "not_performed"
+  },
   "research_grounding": {
-    "vmg": "arXiv:2604.16548 — Verifiable Memory Governance (five primitives)",
-    "hygiene": "arXiv:2606.24775 — contradiction/staleness benchmark, localized-maintenance 18x rule"
+    "source": "docs/research-basis.md",
+    "benchmark_reproduction": "not_performed"
   }
 }
