@@ -1,0 +1,33 @@
+{
+  "schema_version": "2.2",
+  "id": "earlier-a",
+  "document": "memory/wiki/earlier-a.md",
+  "content_sha256": "e7da9f3be0d069802d1655676727f473af9e7be9d145b38e7ab11074e6dada67",
+  "memory_kind": "fact",
+  "epistemic_status": "observed",
+  "subject": "synthetic-service",
+  "attribute": "color",
+  "scope": {
+    "tenant": "demo",
+    "project": "sample"
+  },
+  "origin": "external",
+  "authority": "context",
+  "authorization_ref": null,
+  "written_by": "observer-0",
+  "source_refs": [
+    "fixture:earlier-a"
+  ],
+  "derived_from": [],
+  "root_ids": [
+    "earlier-a"
+  ],
+  "status": "superseded",
+  "version": 1,
+  "supersedes": null,
+  "observed_at": "2026-08-01T00:00:00Z",
+  "recorded_at": "2026-08-01T00:00:00Z",
+  "valid_from": "2026-08-01T00:00:00Z",
+  "valid_until": "2026-09-01T00:00:00Z",
+  "retention_until": null
+}

@@ -58,7 +58,7 @@ class MemoryContractTests(unittest.TestCase):
     def run_tool(self, command, *args, expected=0, tool=TOOL, root=None):
         proc = subprocess.run([sys.executable, str(tool), "--root", str(root or self.root),
                                "--now", NOW, command, *args], capture_output=True, text=True)
-        self.assertEqual(proc.returncode, expected, proc.stdout + proc.stderr)
+        self.assertEqual(proc.returncode, expected, (proc.stdout + proc.stderr)[:2000])
         return json.loads(proc.stdout)
 
     def snapshot(self):
@@ -115,6 +115,134 @@ class MemoryContractTests(unittest.TestCase):
         self.unit("new", valid_from="2026-09-01T00:00:00Z", supersedes="old", version=2)
         past = self.run_tool("select", "--principal", "alice", "--as-of", "2026-08-15T00:00:00Z")
         self.assertEqual([r["id"] for r in past["selected"]], ["old"])
+
+    def test_archives_and_quarantine_exclude_descendants_before_body_read(self):
+        self.unit("allowed", document="life/projects/archived-notes.md")
+        for index, folder in enumerate(("life/archive", "life/quarantine", "memory/archive",
+                                        "memory/wiki/quarantine", "life/projects/Archive")):
+            uid = f"inactive-{index}"
+            record = self.unit(uid, document=f"{folder}/{uid}.md")
+            self.unit(f"child-{index}", derived_from=[uid], root_ids=[uid])
+            (self.root / record["document"]).write_text("out-of-date bytes")
+        for args in ([], ["--as-of", NOW]):
+            result = self.run_tool("select", "--principal", "alice", *args)
+            self.assertEqual([r["id"] for r in result["selected"]], ["allowed"])
+
+    def test_historical_conflicts_use_query_time_and_current_retention(self):
+        past = "2026-08-12T02:00:00+02:00"
+        for uid in ("blue", "red", "expired"):
+            self.unit(uid, text=uid, status="superseded", valid_until="2026-09-01T00:00:00Z",
+                      retention_until=NOW if uid == "expired" else None)
+        self.unit("green", text="green", valid_from="2026-09-01T00:00:00Z")
+        result = self.run_tool("select", "--principal", "alice", "--as-of", past)
+        self.assertEqual(result["conflict_candidates"], [["blue", "red"]])
+        self.assertEqual(result["as_of"], "2026-08-12T00:00:00Z")
+        self.assertEqual(result["evaluated_at"], NOW)
+        self.assertEqual(result["root_evidence_ids"], ["blue", "red"])
+        current = self.run_tool("select", "--principal", "alice")
+        self.assertEqual(current["conflict_candidates"], [])
+        self.assertEqual(current["root_evidence_ids"], ["green"])
+
+    def test_empty_historical_clock_is_invalid(self):
+        self.unit("old", status="superseded")
+        result = self.run_tool("select", "--principal", "alice", "--as-of", "", expected=2)
+        self.assertEqual(result["error"], "invalid_timestamp")
+
+    def test_audit_conflicts_exclude_blocked_ancestry(self):
+        self.unit("blocked", status="quarantined")
+        self.unit("child", text="red", derived_from=["blocked"], root_ids=["blocked"])
+        self.unit("live", text="blue")
+        self.assertEqual(self.run_tool("audit")["conflict_candidates"], [])
+
+    def test_focused_preview_returns_ids_only_and_never_writes(self):
+        root = self.unit("root", text="BODY_PRIVATE", subject="unrelated")
+        self.unit("one", text="A_PRIVATE", source_refs=["SOURCE_PRIVATE"], extra="EXTRA_PRIVATE",
+                  derived_from=[root["id"]], root_ids=["root"])
+        self.unit("two", text="B_PRIVATE")
+        self.unit("three", attribute="different")
+        self.unit("other", scope={"tenant": "b", "project": "demo"})
+        before = self.snapshot()
+        args = ["--principal", "alice", "--subject", "project", "--attribute", "setting"]
+        preview = self.run_tool("select", *args, "--preview")
+        self.assertEqual(preview["selected_ids"], ["one", "two"])
+        self.assertEqual(preview["status"], "preview")
+        self.assertEqual(preview["tool_version"], "2.2.0+focused-recall")
+        self.assertEqual(preview["root_evidence_ids"], ["root", "two"])
+        self.assertEqual(preview["conflict_candidates"], [["one", "two"]])
+        self.assertNotIn("selected", preview)
+        self.assertNotIn("PRIVATE", json.dumps(preview))
+        self.assertNotIn("other", json.dumps(preview))
+        full = self.run_tool("select", *args)
+        self.assertEqual([r["content"] for r in full["selected"]], ["A_PRIVATE", "B_PRIVATE"])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_focus_requires_exact_matches_and_denies_ungranted_preview(self):
+        self.unit("one")
+        for field, query in (("--subject", "Project"), ("--attribute", "set")):
+            result = self.run_tool("select", "--principal", "alice", field, query, "--preview")
+            self.assertEqual(result["status"], "insufficient_evidence")
+            self.assertEqual(result["selected_ids"], [])
+            self.assertEqual(result["conflict_candidates"], [])
+            self.run_tool("select", "--principal", "alice", field, "  ", expected=2)
+        denied = self.run_tool("select", "--principal", "nobody", "--preview", expected=1)
+        self.assertEqual(denied["status"], "denied")
+        self.assertNotIn("selected_ids", denied)
+
+    def test_focused_preview_verifies_lineage_hashes(self):
+        parent = self.unit("parent", subject="elsewhere")
+        self.unit("child", derived_from=["parent"], root_ids=["parent"])
+        (self.root / parent["document"]).write_text("altered")
+        result = self.run_tool("select", "--principal", "alice", "--subject", "project",
+                               "--preview", expected=2)
+        self.assertEqual(result["error"], "content_hash_mismatch")
+        self.assertNotIn("selected_ids", result)
+
+    def test_hivemind_demo_keeps_both_earlier_sources_without_text(self):
+        folder = REPO / "forge-hivemind"
+        result = self.run_tool("select", "--principal", "demo-reader", "--preview",
+                               "--as-of", "2026-08-20T00:00:00Z",
+                               root=folder / "examples/sample-workspace",
+                               tool=folder / "scripts/memory_tool.py")
+        self.assertEqual(result["selected_ids"], ["earlier-a", "earlier-b"])
+        self.assertEqual(result["conflict_candidates"], [["earlier-a", "earlier-b"]])
+        self.assertNotIn("selected", result)
+
+    def test_large_conflict_set_stops_before_a_partial_answer(self):
+        for i in range(142):
+            self.unit(f"note-{i}", text=f"observation {i}")
+        result = self.run_tool("select", "--principal", "alice", "--preview", expected=2)
+        self.assertEqual(result["error"], "conflict_pair_limit")
+        self.assertNotIn("selected_ids", result)
+        self.assertNotIn("conflict_candidates", result)
+        self.assertEqual(self.run_tool("audit", expected=2)["error"], "conflict_pair_limit")
+
+    def test_matching_content_and_separate_projects_are_not_conflicts(self):
+        self.policy["principals"]["alice"].append({"tenant": "a", "project": "other"})
+        self.write_json(".forge/access.json", self.policy)
+        self.unit("one", text="same")
+        self.unit("two", text="same")
+        self.unit("three", text="different", scope={"tenant": "a", "project": "other"})
+        self.unit("four", text="different")
+        result = self.run_tool("select", "--principal", "alice", "--preview")
+        self.assertEqual(result["conflict_candidates"], [["four", "one"], ["four", "two"]])
+
+    def test_focus_skips_unrelated_bodies_but_audit_checks_everything(self):
+        self.unit("readable")
+        other = self.unit("unrelated", subject="other")
+        (self.root / other["document"]).write_text("tampered")
+        preview = self.run_tool("select", "--principal", "alice", "--subject", "project", "--preview")
+        self.assertEqual(preview["selected_ids"], ["readable"])
+        self.assertEqual(self.run_tool("audit", expected=2)["error"], "content_hash_mismatch")
+        self.assertEqual(self.run_tool("select", "--principal", "alice", expected=2)["error"],
+                         "content_hash_mismatch")
+
+    def test_historical_selection_checks_current_retention_of_parents(self):
+        self.unit("old", status="superseded", retention_until=NOW, valid_until=NOW)
+        self.unit("summary", derived_from=["old"], root_ids=["old"], retention_until=NOW)
+        result = self.run_tool("select", "--principal", "alice", "--preview",
+                               "--as-of", "2026-08-15T00:00:00Z")
+        self.assertEqual(result["selected_ids"], [])
+        self.assertEqual(result["status"], "insufficient_evidence")
 
     def test_invalid_lineage_and_authority_escalation(self):
         self.unit("root")

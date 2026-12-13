@@ -3,9 +3,15 @@ name: forge-recall
 description: Use when reviewing, migrating, or maintaining an existing local agent-memory store, including stale or conflicting notes.
 ---
 
-# Forge recall — 2.2.0
+# Forge Recall
 
 Read [the local contract](docs/memory-contract.md) before handling memory. Use [workflows](docs/workflows.md) for command details, [migration](docs/migration.md) for existing notes, [adapters](docs/adapters.md) for opt-in integrations, and [research basis](docs/research-basis.md) for source/evidence limits.
+
+## Review an existing store
+
+1. Confirm the reader, subject, attribute and requested date. For legacy notes without sidecars, offer a read-only `migrate` proposal and preserve originals.
+2. Start with `select --principal NAME --preview` and the requested filters. Compare `as_of` to `evaluated_at`. Keep the real retention clock for live work.
+3. Report missing, denied and conflicting evidence separately. Read bodies only when the task and grants permit it. Cite record and root IDs with the answer. Escalate corrections to the owner.
 
 ## Boundaries
 
@@ -23,7 +29,7 @@ Use `python3 scripts/memory_tool.py --root /absolute/workspace COMMAND` from thi
 - `snapshot`: approved bounded local byte copy and hash manifest; no remote backup.
 - `registry-init --principal NAME --runtime NAME`: approved pending-review registry; no grants.
 - `audit`: administrative metadata/hash/lineage structure; not security certification.
-- `select --principal NAME`: scope, state and time filtering before body output.
+- `select --principal NAME --preview`: verify eligible records and return IDs. Narrow with `--subject`, `--attribute` or `--as-of`. Omit `--preview` only for authorized body retrieval.
 - `prepare --principal NAME`: source manifest only; compilation is not yet accepted.
 - `accept --principal NAME --batch HASH --outputs ID...`: explicit structural acceptance after separate semantic review.
 - `forget --needle-stdin`: content-free bounded literal residue receipt; never deletes.

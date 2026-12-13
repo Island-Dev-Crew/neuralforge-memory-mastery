@@ -12,7 +12,16 @@ The target must already exist and have no memory/life/routing store or access po
 
 Start with read-only `migrate`, then the owner review in [migration.md](migration.md). For an admitted store: `python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace audit`. An audit is administrative and may expose record IDs across scopes. It does not authenticate the caller.
 
-Scoped recall: `python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace select --principal demo-reader`. Use `--now` before the subcommand to inject a deterministic evaluation clock; use `--as-of` after select for historical event validity. No native file read should bypass the policy when integrating the output.
+For scoped recall, replace NAME with the confirmed reader and choose the exact subject and attribute stored in your records.
+
+```sh
+python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace select \
+  --principal NAME --subject synthetic-service --attribute color --preview
+```
+
+Both filters are optional and case-sensitive. Preview checks the matching files and ancestors but returns IDs without bodies. Keep these IDs private. Stop on denial, invalid data or insufficient evidence. For conflicts, identify the sources that would settle them. Request full records only within the approved scope by repeating the query without `--preview`. Recheck the returned IDs because the files can change between calls.
+
+Use `--as-of` after `select` for historical event validity. Only use `--now` before the command for synthetic tests. It overrides the clock that enforces retention. Integrations must prevent callers from changing that clock or accessing files outside their grants.
 
 ## Compilation
 

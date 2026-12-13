@@ -37,7 +37,11 @@ Fresh initialization creates an empty principal map. `memory/ACCESS.md` is expla
 
 `select --principal NAME` loads the policy and validates metadata before returning any body. Unknown/no-grant principals are denied without reading the record catalog. For an admitted principal, only exact granted scopes, active state, known valid-from, current validity, and current retention are eligible. Quarantine/archive directories are excluded. Every derivation ancestor must also be eligible. Bodies are read and hash-checked only after filtering; no partial selection is emitted on failure. Metadata in other scopes is parsed for graph consistency, so invalid foreign metadata can cause denial of service.
 
-Selection returns all eligible records in stable ID order; there is no embedding, keyword search, learned ranking, or answer generator. It may return conflicting candidates. Treat that as a reason to retrieve more evidence, explain uncertainty, or abstain—not to pick the latest ingested sentence.
+Selection returns eligible records in stable ID order. Use `--subject` and `--attribute` independently or together for exact, case-sensitive matching. Both filters must match when supplied together. Whitespace-only values are invalid. A focused selection verifies the bytes of each match and its entire derivation ancestry, even if an ancestor has a different claim key. It skips unrelated bodies. Structural validation of all metadata still applies. Use an authorized administrative audit to check all bodies.
+
+Directory components named `archive` or `quarantine` under either `memory/` or `life/` are excluded at any depth, ignoring case. This also excludes notes derived from them. Audit and residue checks still cover stored bytes in those directories.
+
+`--preview` returns `selected_ids`, deduplicated `root_evidence_ids`, conflict pairs and receipt metadata. It omits record text, source references, paths and other sidecar fields. IDs can identify sensitive material. The selection result is `preview` for matches or `insufficient_evidence` for none. Both exit 0. A denied reader receives neither list. Full selection still returns `selected` including the bodies. Each call evaluates the current files again.
 
 ## Time, conflict, and lineage
 
@@ -45,7 +49,9 @@ Validity is the half-open interval `[valid_from, valid_until)`; null end is unbo
 
 Supersession requires the same tenant/project/subject/attribute, increasing version, a previous superseded/tombstoned state, and the previous validity end no later than the new validity start. Explicitly close the old interval and add a new record; do not silently rewrite history. A supersession is not a derivation unless `derived_from` also says so.
 
-Two active records with the same exact claim key and different document hashes are conflict *candidates*. Formatting differences can trigger them; differently keyed contradictions can escape them. No contradiction detector or automatic winner is claimed. Recency and repetition are not truth.
+Two eligible records in the same tenant and project with the same subject and attribute but different document hashes are conflict *candidates*. Compare the selected view at `as_of`, including eligible superseded records on historical queries. `evaluated_at` records the retention clock. Administrative audit checks every body and reports current conflict candidates with eligible ancestry across all scopes.
+
+Formatting differences can trigger a pair. Differently keyed contradictions can escape it. Review the underlying evidence or abstain. To bound the size of a receipt, a run that would emit more than 10,000 pairs returns `conflict_pair_limit` (exit 2) with no partial result. Narrow a selection by claim or review the store with its owner.
 
 Derived records cannot raise authority or extend a parent's retention; exact scope must be preserved. Unknown/external/assistant origins are context-only. Derived root IDs are deduplicated, so repeated summaries do not become independent corroboration. Root IDs are asserted evidence handles, not independently authenticated sources.
 

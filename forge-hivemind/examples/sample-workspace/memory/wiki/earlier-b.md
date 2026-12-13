@@ -1,0 +1,1 @@
+Synthetic service color: green.

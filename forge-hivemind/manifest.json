@@ -42,6 +42,10 @@
   "examples": [
     "examples/conductor-pattern.md",
     "examples/peer-swarm.md",
+    "examples/sample-workspace/memory/wiki/earlier-a.md",
+    "examples/sample-workspace/memory/wiki/earlier-a.md.memory.json",
+    "examples/sample-workspace/memory/wiki/earlier-b.md",
+    "examples/sample-workspace/memory/wiki/earlier-b.md.memory.json",
     "examples/sample-workspace/.forge/access.json",
     "examples/sample-workspace/memory/wiki/service.md",
     "examples/sample-workspace/memory/wiki/service.md.memory.json"

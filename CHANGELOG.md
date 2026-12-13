@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Development receipts identify the helper as `2.2.0+focused-recall`. Package and storage versions stay at their existing baselines until a release is chosen.
+
+- Added `select --preview` and exact subject and attribute filters. Focused queries verify matches and ancestors. The administrative audit still checks all records.
+- Historical conflict reporting now uses the requested validity date. Retention uses the evaluation clock. Empty historical timestamps are invalid.
+- Selection excludes archive and quarantine folders throughout both record trees. Derived notes inherit those exclusions. Review any project that previously relied on active notes inside these folders.
+- Conflict receipts stop above 10,000 pairs to bound output. They return an explicit error without a partial result.
+- Added a historical disagreement to the Hivemind sample and distinct workflows for all three packages.
+
 ## 2.2.0 — source prepared 2026-09-10
 
 This entry describes local source changes, not proof of publication or certification.

@@ -1,12 +1,13 @@
-# Manual local example — 2.2.0
+# Check a claim before citing it
 
-This example does not claim native runtime integration or authenticated multi-agent sync. Start with the packaged [synthetic workspace](sample-workspace/memory/wiki/service.md) and [workflows](../docs/workflows.md).
+A coding agent wants to say the service was blue on August 31. From this package directory, ask whether the note was valid then.
 
-1. Copy the full package and run its synthetic audit and scoped selection.
-2. Ask the owner for the live project root and intended principal.
-3. For a fresh store, approve init; for existing memory, run dry-run migration and preserve original bytes.
-4. Review exact scope, source attribution, validity, retention and lineage before admitting records.
-5. Use prepare, semantic review and explicit accept for derived notes. Preserve conflict candidates instead of choosing a role-based or recency-based winner.
-6. If a host hook, provider backend or peer transport is needed, follow [adapter requirements](../docs/adapters.md) as a separate authorized implementation. No credential-triggered activation is supported.
+```sh
+python3 scripts/memory_tool.py --root "$PWD/examples/sample-workspace" \
+  --now 2026-09-10T12:00:00Z select --principal demo-reader \
+  --subject synthetic-service --attribute color --as-of 2026-08-31T23:59:59Z --preview
+```
 
-Report structural results and remaining manual integration steps separately. Cross-model/security 2.5 certification is not performed.
+Expect `insufficient_evidence` and an empty ID list, even though the process exits 0. Change the date to `2026-09-01T00:00:00Z`. The result now includes `sample-service`. The [sidecar](sample-workspace/memory/wiki/service.md.memory.json) shows why the exact boundary matters.
+
+Ask the agent to cite the valid date and explain the earlier gap. Do not infer the August color from the September note.

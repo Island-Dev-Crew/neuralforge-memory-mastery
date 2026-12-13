@@ -1,12 +1,13 @@
-# Manual local example — 2.2.0
+# When two agents disagree
 
-This example does not claim native runtime integration or authenticated multi-agent sync. Start with the packaged [synthetic workspace](sample-workspace/memory/wiki/service.md) and [workflows](../docs/workflows.md).
+Work from the Hivemind package root. Two synthetic observations give different answers to the same question on August 20.
 
-1. Copy the full package and run its synthetic audit and scoped selection.
-2. Ask the owner for the live project root and intended principal.
-3. For a fresh store, approve init; for existing memory, run dry-run migration and preserve original bytes.
-4. Review exact scope, source attribution, validity, retention and lineage before admitting records.
-5. Use prepare, semantic review and explicit accept for derived notes. Preserve conflict candidates instead of choosing a role-based or recency-based winner.
-6. If a host hook, provider backend or peer transport is needed, follow [adapter requirements](../docs/adapters.md) as a separate authorized implementation. No credential-triggered activation is supported.
+```sh
+python3 scripts/memory_tool.py --root "$PWD/examples/sample-workspace" \
+  --now 2026-09-10T12:00:00Z select --principal demo-reader \
+  --as-of 2026-08-20T00:00:00Z --subject synthetic-service --attribute color --preview
+```
 
-Report structural results and remaining manual integration steps separately. Cross-model/security 2.5 certification is not performed.
+Expect `earlier-a` and `earlier-b` in the candidate pair. [Observer A](sample-workspace/memory/wiki/earlier-a.md) recorded amber. [Observer B](sample-workspace/memory/wiki/earlier-b.md) recorded green. Two root IDs are two declared sources. Their independence still needs review.
+
+A useful answer is “The August records disagree. Check the deployment log for August 20 before relying on either color.” Remove the historical date and the September record is the only eligible match. It cannot resolve the earlier disagreement.

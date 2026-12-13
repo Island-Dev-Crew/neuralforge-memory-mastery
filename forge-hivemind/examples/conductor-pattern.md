@@ -1,12 +1,9 @@
-# Manual local example — 2.2.0
+# When two summaries agree
 
-This example does not claim native runtime integration or authenticated multi-agent sync. Start with the packaged [synthetic workspace](sample-workspace/memory/wiki/service.md) and [workflows](../docs/workflows.md).
+Imagine an issue report copied into two summaries. A coordinator receives three matching claims. Before treating them as three observations, ask for the underlying sources.
 
-1. Copy the full package and run its synthetic audit and scoped selection.
-2. Ask the owner for the live project root and intended principal.
-3. For a fresh store, approve init; for existing memory, run dry-run migration and preserve original bytes.
-4. Review exact scope, source attribution, validity, retention and lineage before admitting records.
-5. Use prepare, semantic review and explicit accept for derived notes. Preserve conflict candidates instead of choosing a role-based or recency-based winner.
-6. If a host hook, provider backend or peer transport is needed, follow [adapter requirements](../docs/adapters.md) as a separate authorized implementation. No credential-triggered activation is supported.
+> For each eligible record, identify its original root IDs. Group repeated claims by shared source. Explain what remains uncertain without changing any record.
 
-Report structural results and remaining manual integration steps separately. Cross-model/security 2.5 certification is not performed.
+In an authorized scope, start with `select --principal NAME --preview`. The root list is a union. It cannot tell you which record supplied each root. When permitted, repeat the same selection without preview and inspect each record’s `root_ids` and `derived_from`.
+
+If both summaries descend from the original issue, count one declared source. Seek independent confirmation. If the claims conflict, try the [historical disagreement](peer-swarm.md). Registry roles and timestamps alone cannot settle a dispute.

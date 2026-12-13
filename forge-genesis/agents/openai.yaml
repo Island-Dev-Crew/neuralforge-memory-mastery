@@ -1,4 +1,4 @@
 interface:
-  display_name: "Forge genesis"
-  short_description: "Local agent-memory contracts and evidence-aware workflows"
-  default_prompt: "Use $forge-genesis to review the explicitly scoped local memory task."
+  display_name: "Forge Genesis"
+  short_description: "Plan a new memory store with no reader grants by default."
+  default_prompt: "Use $forge-genesis. Plan a fresh local memory store for my project. Show every proposed write and wait for my approval."

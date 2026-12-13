@@ -1,4 +1,4 @@
 interface:
-  display_name: "Forge hivemind"
-  short_description: "Local agent-memory contracts and evidence-aware workflows"
-  default_prompt: "Use $forge-hivemind to review the explicitly scoped local memory task."
+  display_name: "Forge Hivemind"
+  short_description: "Trace shared sources and surface disagreements between agents."
+  default_prompt: "Use $forge-hivemind. Compare two agents’ claims within the approved scope. Show shared roots and unresolved conflicts without choosing a winner."

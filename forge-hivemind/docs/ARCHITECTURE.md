@@ -7,7 +7,7 @@ The six-layer vocabulary is an organizational model, not six implemented backend
 | Routing | MEMORY.md pointers | Initialization creates a non-factual routing note; no raw injection hook. |
 | Capture | memory/logs | Sidecar admission and source hashes; no automatic session capture. |
 | Compile | memory/wiki | Explicit prepare/accept receipts; semantic extraction is owner-reviewed. |
-| Durable | life/projects, areas, resources, archive | Same metadata contract, scope and retention checks. |
+| Durable | life/projects, areas, resources, archive | Selection excludes archive and quarantine folders and anything derived from them. |
 | Graph | derived_from and root_ids | Local DAG validation and deduplicated root evidence; no graph database. |
 | Recall | scoped select output | Deterministic scope/status/validity filtering; no vector ranking or answer generation. |
 

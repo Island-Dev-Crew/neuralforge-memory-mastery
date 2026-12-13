@@ -1,12 +1,18 @@
-# Manual local example — 2.2.0
+# Start an empty project
 
-This example does not claim native runtime integration or authenticated multi-agent sync. Start with the packaged [synthetic workspace](sample-workspace/memory/wiki/service.md) and [workflows](../docs/workflows.md).
+From the package root, try the [packaged sample](sample-workspace/memory/wiki/service.md) first. A sample reader has an explicit grant. A real new project starts with none.
 
-1. Copy the full package and run its synthetic audit and scoped selection.
-2. Ask the owner for the live project root and intended principal.
-3. For a fresh store, approve init; for existing memory, run dry-run migration and preserve original bytes.
-4. Review exact scope, source attribution, validity, retention and lineage before admitting records.
-5. Use prepare, semantic review and explicit accept for derived notes. Preserve conflict candidates instead of choosing a role-based or recency-based winner.
-6. If a host hook, provider backend or peer transport is needed, follow [adapter requirements](../docs/adapters.md) as a separate authorized implementation. No credential-triggered activation is supported.
+For a disposable exercise, the following commands create a new directory and initialize it. Run them only if you want those local writes. Leave existing projects untouched.
 
-Report structural results and remaining manual integration steps separately. Cross-model/security 2.5 certification is not performed.
+```sh
+workspace=$(mktemp -d) && python3 scripts/memory_tool.py --root "$workspace" init
+```
+
+Expect `initialized_no_runtime_hooks`. Record the printed directory from `printf '%s\n' "$workspace"`. If setup failed, stop here. In the same shell, run the following separately.
+
+```sh
+python3 scripts/memory_tool.py --root "$workspace" audit
+python3 scripts/memory_tool.py --root "$workspace" select --principal visitor --preview
+```
+
+Both exit 1. The audit returns `incomplete` because there are no records. Selection returns `denied` because there are no grants. Review [the policy format](../docs/memory-contract.md) before adding any real reader. You can discard the specific temporary workspace after inspection.

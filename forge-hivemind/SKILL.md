@@ -3,9 +3,15 @@ name: forge-hivemind
 description: Use when reviewing shared agent-memory lineage, duplicate evidence, scoped claims, or multi-agent memory conflicts.
 ---
 
-# Forge hivemind — 2.2.0
+# Forge Hivemind
 
 Read [the local contract](docs/memory-contract.md) before handling memory. Use [workflows](docs/workflows.md) for command details, [migration](docs/migration.md) for existing notes, [adapters](docs/adapters.md) for opt-in integrations, and [research basis](docs/research-basis.md) for source/evidence limits.
+
+## Reconcile a shared claim
+
+1. Confirm the authorized reader and the claim key. A registry entry grants no access. Use scoped `select --preview` for a reader, reserving administrative `audit` for separately authorized work.
+2. Compare candidate IDs at the same event time. If reading the records is authorized, map each to its root IDs. Two summaries with one root share evidence.
+3. Return competing claims, shared sources and the next fact needed to adjudicate them. Leave the decision open when evidence conflicts. Record any owner-approved correction as a new version.
 
 ## Boundaries
 
@@ -23,7 +29,7 @@ Use `python3 scripts/memory_tool.py --root /absolute/workspace COMMAND` from thi
 - `snapshot`: approved bounded local byte copy and hash manifest; no remote backup.
 - `registry-init --principal NAME --runtime NAME`: approved pending-review registry; no grants.
 - `audit`: administrative metadata/hash/lineage structure; not security certification.
-- `select --principal NAME`: scope, state and time filtering before body output.
+- `select --principal NAME --preview`: verify eligible records and return IDs. Narrow with `--subject`, `--attribute` or `--as-of`. Omit `--preview` only for authorized body retrieval.
 - `prepare --principal NAME`: source manifest only; compilation is not yet accepted.
 - `accept --principal NAME --batch HASH --outputs ID...`: explicit structural acceptance after separate semantic review.
 - `forget --needle-stdin`: content-free bounded literal residue receipt; never deletes.

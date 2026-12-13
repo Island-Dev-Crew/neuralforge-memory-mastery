@@ -3,9 +3,15 @@ name: forge-genesis
 description: Use when an owner requests a fresh local agent-memory layout or first-time memory setup.
 ---
 
-# Forge genesis — 2.2.0
+# Forge Genesis
 
 Read [the local contract](docs/memory-contract.md) before handling memory. Use [workflows](docs/workflows.md) for command details, [migration](docs/migration.md) for existing notes, [adapters](docs/adapters.md) for opt-in integrations, and [research basis](docs/research-basis.md) for source/evidence limits.
+
+## Plan a fresh store
+
+1. Confirm the target directory and check for an existing store. If one exists, stop initialization and offer the [migration review](docs/migration.md).
+2. List the directories, routing note and empty policy that `init` would create. Wait for explicit approval before writing anything.
+3. After approved initialization, check the empty store and a denied reader. Report any pre-existing data or unexpected access. Keep grants and the first record as separate owner decisions.
 
 ## Boundaries
 
@@ -23,7 +29,7 @@ Use `python3 scripts/memory_tool.py --root /absolute/workspace COMMAND` from thi
 - `snapshot`: approved bounded local byte copy and hash manifest; no remote backup.
 - `registry-init --principal NAME --runtime NAME`: approved pending-review registry; no grants.
 - `audit`: administrative metadata/hash/lineage structure; not security certification.
-- `select --principal NAME`: scope, state and time filtering before body output.
+- `select --principal NAME --preview`: verify eligible records and return IDs. Narrow with `--subject`, `--attribute` or `--as-of`. Omit `--preview` only for authorized body retrieval.
 - `prepare --principal NAME`: source manifest only; compilation is not yet accepted.
 - `accept --principal NAME --batch HASH --outputs ID...`: explicit structural acceptance after separate semantic review.
 - `forget --needle-stdin`: content-free bounded literal residue receipt; never deletes.

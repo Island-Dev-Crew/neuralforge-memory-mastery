@@ -1,12 +1,9 @@
-# Manual local example — 2.2.0
+# Review an existing notebook before import
 
-This example does not claim native runtime integration or authenticated multi-agent sync. Start with the packaged [synthetic workspace](sample-workspace/memory/wiki/service.md) and [workflows](../docs/workflows.md).
+Work on a disposable copy of a notebook with the owner’s permission. Use this workflow with any host that can run the package locally. It requires no installed adapter.
 
-1. Copy the full package and run its synthetic audit and scoped selection.
-2. Ask the owner for the live project root and intended principal.
-3. For a fresh store, approve init; for existing memory, run dry-run migration and preserve original bytes.
-4. Review exact scope, source attribution, validity, retention and lineage before admitting records.
-5. Use prepare, semantic review and explicit accept for derived notes. Preserve conflict candidates instead of choosing a role-based or recency-based winner.
-6. If a host hook, provider backend or peer transport is needed, follow [adapter requirements](../docs/adapters.md) as a separate authorized implementation. No credential-triggered activation is supported.
+> Inventory the approved notebook with a dry run. Report how many proposed records lack a known writer, date or scope. Keep the original notes and host settings intact.
 
-Report structural results and remaining manual integration steps separately. Cross-model/security 2.5 certification is not performed.
+From the package directory, point `--root` at the absolute workspace containing the notebook’s `memory/` folder. Run `migrate` locally. The result should be `dry_run_only`. Keep proposals private because paths and IDs can reveal project details.
+
+Review [migration rules](../docs/migration.md). A proposed record remains quarantined until the owner supplies evidence for admission. The proposal itself grants no access.

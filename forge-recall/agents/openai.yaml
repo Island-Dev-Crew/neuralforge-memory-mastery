@@ -1,4 +1,4 @@
 interface:
-  display_name: "Forge recall"
-  short_description: "Local agent-memory contracts and evidence-aware workflows"
-  default_prompt: "Use $forge-recall to review the explicitly scoped local memory task."
+  display_name: "Forge Recall"
+  short_description: "Check which notes were valid on a date or plan a read-only migration."
+  default_prompt: "Use $forge-recall. Preview a claim from my existing memory store. Check its validity date and source IDs before showing any text."
