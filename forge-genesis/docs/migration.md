@@ -2,9 +2,24 @@
 
 ## From 2.2
 
-Keep your existing `2.2` sidecars, principal policy and compile manifests. Replace only the reviewed package, preserving old copies outside the live store. No record conversion is required. Existing CLI commands still work. Check scripts that parse receipts for new fields and the `2.3.0` helper version.
+The `2.2` sidecar, principal policy and compile manifest formats need no conversion. **An unchanged command can return different records, statuses or exit codes.** Review the differences before installing 2.3.0 in an existing workflow.
 
-With administrative authorization, check the [audit receipt](memory-contract.md#reading-an-administrative-audit) for `directory_exclusions`. Review active notes beneath archive or quarantine directories. They and their descendants are now excluded from selection and compilation. Historical conflicts use event time. More than 10,000 conflict pairs or 64 MiB of matched text stop a full read. Use scoped [preview and read](memory-contract.md#preview-and-read) before retrieving larger stores. The administrative audit retains the structural result and exact conflict count on pair overflow, omits the list and exits 1.
+The 2.2 contract excluded archive and quarantine directories. Its helper checked only paths beginning with `memory/archive/` or `memory/quarantine/`. Version 2.3.0 checks every directory component of an admitted document, ignoring case. This includes `life/archive/`, nested folders and their derived records, even when the record status is active.
+
+| Change | Result in 2.3.0 |
+| --- | --- |
+| Fewer eligible records | `select` returns the remaining matches as `evidence_selected` or `preview`. If none remain, it returns `insufficient_evidence`. All three exit 0. |
+| Fewer eligible captures | `prepare` can return `prepared` with a different batch (exit 0), or `invalid` with `no_eligible_captures` (exit 2). `accept` can reject an old batch with `batch_inputs_changed` or `invalid_outputs` (exit 2). Review the source IDs again before accepting anything. |
+| More than 10,000 candidate pairs | `select`, including preview, returns `invalid` with `conflict_pair_limit` (exit 2). A valid administrative audit retains `structural_checks_passed`, counts all pairs and reports `conflict_status` of `incomplete` without a list (exit 1). |
+| More than 64 MiB of matched note bodies | A full read returns `invalid` with `body_byte_limit` (exit 2). Use a [scoped preview](memory-contract.md#preview-and-read) to measure and narrow the request. |
+| Historical query | Conflicts now reflect event validity at the requested date. Retention still uses the evaluation clock. An empty date returns `invalid` with `invalid_timestamp` (exit 2). |
+
+### Decide whether to upgrade
+
+1. Keep the live installation pinned. Run the reviewed 2.3.0 package separately on an owner-approved copy first. Protect that copy under the same access and retention rules.
+2. With administrative approval, inspect the [audit receipt](memory-contract.md#reading-an-administrative-audit) for `directory_exclusions` and conflict status. Compare the expected record IDs and compile inputs with the new results. Check any scripts that parse receipt fields or depend on a specific exit code.
+3. Switch the host to the reviewed package only after the owner accepts these differences. If the workflow depends on excluded content or oversized reads, defer the switch and review the data layout or narrow the query. There is no flag to bypass the exclusions.
+4. To roll back a package-only switch, point the host back to the preserved version. Review its narrower directory checks before allowing reads. If records or compile state also changed, reconcile them separately with the owner. Never overwrite live data with the test copy.
 
 ## From 2.0/2.1
 
@@ -30,7 +45,7 @@ Rollback means restoring the owner-controlled snapshot and reviewing host settin
 
 | Previous entry/capability | 2.3.0 local path | Deliberate change |
 | --- | --- | --- |
-| scaffold.sh ROOT [TEMPLATES] | scaffold.sh ROOT / tool init | Fresh layout retained; no template-path argument, AGENTS overwrite or implied activation. |
+| scaffold.sh ROOT [TEMPLATES] | `scaffold.sh ROOT --plan` then `scaffold.sh ROOT` after approval | The plan lists paths without writing. No template-path argument, AGENTS overwrite or implied activation. |
 | activate.sh ROOT | Administrative audit alias | Structural coverage only; empty store is incomplete. |
 | vmg-check.sh ROOT --all / --provenance | Parsed audit | No GOVERNED verdict or writer authentication claim. |
 | vmg-check.sh ROOT --forget LITERAL | Read-only residue audit; prefer tool forget --needle-stdin | Includes quarantine/backups/derived tiers; no deletion or remote erasure. |
@@ -38,7 +53,7 @@ Rollback means restoring the owner-controlled snapshot and reviewing host settin
 | compile.sh ROOT | compile.sh ROOT prepare/accept --principal NAME ... | Working source manifests and explicit acceptance; no LLM execution or automatic last-compiled advancement. |
 | backup.sh ROOT [TARGET] | backup.sh ROOT / tool snapshot | Bounded declared-memory snapshot; rejects arbitrary external targets; no recursive backups-of-backups. |
 | registry-init.sh ROOT AGENT_ID RUNTIME | Same explicit positional interface / tool registry-init | Pending-review local registry retained; no grants or conductor winner. |
-| sync-check.sh ROOT AGENT_ID | sync-check.sh ROOT --principal ID | Scoped local selection, not event exchange or an all-synced verdict. |
+| sync-check.sh ROOT AGENT_ID | `sync-check.sh ROOT --principal ID --tenant TENANT --project PROJECT --preview` | Local `select` alias. Omitting `--preview` requests full note bodies. No event exchange or remote sync check. |
 | conflict-report.sh ROOT | Administrative parsed audit | Candidate IDs only; no raw conflict-body dump or semantic winner. |
 | wire-hooks.sh; generated capture/injection | Explicit host adapter design | Automatic wiring retired; script fails without writes. Previously installed hooks are not automatically removed. |
 | Credential-triggered voice/vision/vector setup | Explicit opt-in adapter design | No SDK install, recording, screenshot, embedding backend or cloud export. |

@@ -14,11 +14,11 @@
 
 ### Selection and compatibility
 
-The three package identifiers are unchanged. Each host entry now has a distinct description and starter prompt, with updated display capitalization. Existing 2.2 sidecars, access policies and compilation manifests require no conversion. See [upgrade notes](forge-recall/docs/migration.md) for changes affecting older queries.
+The three package identifiers are unchanged. Each package has a revised `SKILL.md` description and an updated Codex starter prompt in `agents/openai.yaml`. Existing 2.2 sidecars, access policies and compilation manifests require no conversion. **The same command can return different results or exit codes.** Review the [upgrade notes](forge-recall/docs/migration.md) on a copy before switching.
 
 - Added `select --preview` and exact subject and attribute filters. Focused queries verify matches and ancestors. The administrative audit still checks all records.
 - Historical conflict reporting now uses the requested validity date. Retention uses the evaluation clock. Empty historical timestamps are invalid.
-- Selection excludes archive and quarantine folders throughout both record trees. Derived notes inherit those exclusions. Review any project that previously relied on active notes inside these folders.
+- The 2.2 contract excluded archive and quarantine folders, but its helper checked only two top-level paths under `memory/`. Selection and compilation now apply that rule throughout both record trees, including `life/archive/`, nested folders, case variants and their derived notes.
 - Administrative audits report the counts of otherwise eligible records excluded directly or through ancestry. Scoped receipts explain the policy without revealing excluded records.
 - Above 10,000 conflict pairs, selection stops with exit 2. A successful structural audit still reports the exact pair count and `conflict_status` of `incomplete`, omits the pair list and exits 1. Check both results before relying on an audit.
 - Added a historical disagreement to the Hivemind sample and distinct workflows for all three packages.

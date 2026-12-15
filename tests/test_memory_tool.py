@@ -76,7 +76,9 @@ class MemoryContractTests(unittest.TestCase):
         self.assertEqual(before, self.snapshot())
 
     def test_empty_store_is_not_a_pass(self):
-        self.assertEqual(self.run_tool("audit", expected=1)["status"], "incomplete")
+        result = self.run_tool("audit", expected=1)
+        self.assertEqual(result["status"], "incomplete")
+        self.assertEqual(result["conflict_status"], "not_evaluated")
 
     def test_invalid_record_fields_fail_closed(self):
         for field, value in (("written_by", ""), ("source_refs", []), ("status", "magic"),
@@ -858,6 +860,23 @@ class MemoryContractTests(unittest.TestCase):
 
     def test_all_shell_scripts_parse_and_scoped_aliases_work_standalone(self):
         self.unit()
+        scaffold = REPO / "forge-genesis/scripts/scaffold.sh"
+        sync = REPO / "forge-hivemind/scripts/sync-check.sh"
+        for script, flag in ((scaffold, "--plan"), (sync, "--preview")):
+            usage = subprocess.run(["bash", str(script)], capture_output=True, text=True)
+            self.assertEqual(usage.returncode, 2)
+            self.assertIn(flag, usage.stderr)
+        with tempfile.TemporaryDirectory() as location:
+            plan = subprocess.run(["bash", str(scaffold), location, "--plan"], capture_output=True)
+            self.assertEqual(plan.returncode, 0, plan.stderr)
+            self.assertEqual(json.loads(plan.stdout)["status"], "planned")
+            self.assertEqual(list(Path(location).iterdir()), [])
+        preview = subprocess.run(["bash", str(sync), str(self.root), "--principal", "alice",
+                                  "--tenant", "a", "--project", "demo", "--preview", "--lineage"],
+                                 capture_output=True)
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("lineage", json.loads(preview.stdout))
+        self.assertNotIn("selected", json.loads(preview.stdout))
         for package in PACKAGES:
             for script in (REPO / package / "scripts").glob("*.sh"):
                 parsed = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)

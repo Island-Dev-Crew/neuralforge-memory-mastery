@@ -41,7 +41,7 @@ For project work, provide `--tenant TENANT --project PROJECT` together. The pair
 
 Selection returns eligible records in stable ID order. Use `--subject` and `--attribute` independently or together for exact, case-sensitive matching. Both filters must match when supplied together. Whitespace-only values are invalid. A focused selection verifies the bytes of each match and its entire derivation ancestry, even if an ancestor has a different claim key. It skips unrelated bodies. Structural validation of all metadata still applies. Use an authorized administrative audit to check all bodies.
 
-Directory components named `archive` or `quarantine` under either `memory/` or `life/` are excluded at any depth, ignoring case. This also excludes notes derived from them. Audit and residue checks still cover stored bytes in those directories.
+The catalog admits Markdown only under `memory/` and `life/`. Selection checks every directory component of each admitted document path for `archive` or `quarantine`, ignoring case. A matching directory excludes its records and anything derived from them. Audit and residue checks still cover stored bytes in those directories.
 
 Only the administrative audit reports `directory_exclusions`. It counts otherwise eligible current records in excluded directories as `direct` and records outside them affected through derivation as `derived`. A record blocked by status, time or another ineligible ancestor does not count. The fixed `exclusion_policy` reminder on scoped selection and compilation reveals neither excluded identifiers nor whether a matching hidden record exists.
 
@@ -77,7 +77,7 @@ Audit checks every record and body before counting pairs. An invalid record stil
 | --- | --- | --- |
 | `complete` | `conflict_pair_count` and the complete `conflict_candidates` list, including an empty list if none | 0 |
 | `incomplete` | Exact count above 10,000, `conflict_error` of `conflict_pair_limit` and no pair list | 1 |
-| `not_evaluated` | Empty store, overall `status` of `incomplete` | 1 |
+| `not_evaluated` | Empty store, overall `status` of `incomplete`. The empty list and zero count reflect the empty input. Do not treat this as a completed assessment. | 1 |
 
 The same results apply to the administrative shell aliases. A missing list is never evidence of zero conflicts. To investigate, use authorized scoped previews. If a single claim exceeds the limit, have the owner inspect the source records before accepting any conclusion.
 

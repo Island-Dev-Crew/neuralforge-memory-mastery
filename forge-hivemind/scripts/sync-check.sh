@@ -2,7 +2,8 @@
 # Memory Mastery 2.3.0. Explicit roots; JSON results; no runtime enforcement claim.
 set -euo pipefail
 if [[ $# -lt 1 ]]; then
-  printf '%s\n' 'Usage: bash sync-check.sh /absolute/workspace --principal PRINCIPAL' >&2
+  printf '%s\n' 'Usage: bash sync-check.sh /absolute/workspace --principal NAME --tenant TENANT --project PROJECT --preview [--lineage]' \
+    'Local select alias. Omitting --preview requests note bodies. Omitting both scope flags includes every grant.' >&2
   exit 2
 fi
 FORGE_ROOT="$1"

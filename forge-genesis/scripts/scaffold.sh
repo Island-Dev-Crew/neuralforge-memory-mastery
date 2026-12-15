@@ -2,7 +2,8 @@
 # Memory Mastery 2.3.0. Explicit roots; JSON results; no runtime enforcement claim.
 set -euo pipefail
 if [[ $# -lt 1 ]]; then
-  printf '%s\n' 'Usage: bash scaffold.sh /absolute/fresh-workspace' >&2
+  printf '%s\n' 'Usage: bash scaffold.sh /absolute/fresh-workspace [--plan]' \
+    'Start with --plan to list proposed paths. Omitting it writes the new store.' >&2
   exit 2
 fi
 FORGE_ROOT="$1"

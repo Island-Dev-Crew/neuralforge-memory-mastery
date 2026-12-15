@@ -1,6 +1,6 @@
 ---
 name: forge-genesis
-description: Use when an owner requests a fresh local agent-memory layout or first-time memory setup.
+description: Plan a fresh local agent-memory store. Use for first-time setup, a read-only list of proposed paths or initialization with no reader grants.
 ---
 
 # Forge Genesis

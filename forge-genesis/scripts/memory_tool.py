@@ -778,11 +778,15 @@ def main():
     registry_parser = sub.add_parser("registry-init", help="Create a local pending-review registry; grants no authority")
     registry_parser.add_argument("--principal", required=True)
     registry_parser.add_argument("--runtime", required=True)
-    init = sub.add_parser("init", help="Create a fresh deny-by-default local layout")
+    init = sub.add_parser("init", help="Plan with --plan or create a fresh local store with no grants")
     init.add_argument("--plan", action="store_true", help="Show proposed paths without writing anything")
     sub.add_parser("audit", help="Check all scopes and report structural and conflict results separately",
                    description="Administrative read of all records. Incomplete conflict lists exit 1.")
-    reader = sub.add_parser("select", help="Filter by principal, state and time before reading body")
+    reader = sub.add_parser("select", help="Preview scoped evidence or read a reviewed selection",
+                            description="Start with --tenant, --project and --preview. Supply both scope "
+                                        "filters together. Omitting both includes every grant. Omitting "
+                                        "--preview requests bodies. Check a reviewed fingerprint with "
+                                        "--expect-selection.")
     reader.add_argument("--principal", required=True)
     reader.add_argument("--tenant", help="Exact authorized tenant, requires --project")
     reader.add_argument("--project", help="Exact authorized project, requires --tenant")

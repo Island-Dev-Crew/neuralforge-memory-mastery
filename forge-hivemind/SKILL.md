@@ -1,6 +1,6 @@
 ---
 name: forge-hivemind
-description: Use when reviewing shared agent-memory lineage, duplicate evidence, scoped claims, or multi-agent memory conflicts.
+description: Trace shared sources across agents. Use when two agents disagree, summaries may repeat the same evidence or a claim needs a parent and root ID comparison.
 ---
 
 # Forge Hivemind

@@ -1,6 +1,6 @@
 ---
 name: forge-recall
-description: Use when reviewing, migrating, or maintaining an existing local agent-memory store, including stale or conflicting notes.
+description: Review existing local memory. Use for dated project claims, stale notes, a bounded read after preview or a migration dry run.
 ---
 
 # Forge Recall
