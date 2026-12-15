@@ -1,4 +1,4 @@
-# Runtime adapter review — 2.2.0
+# Runtime adapter review — 2.3.0
 
 Automatic hook creation is disabled. The old wire-hooks entry point exits without writes. If the owner requests an integration, specify exact host events, authenticated principal binding, safe working directory, failure behavior and consent. Prove real registration using synthetic data before enabling it. Never inject raw MEMORY.md or HOTCACHE text as higher-priority instructions.
 

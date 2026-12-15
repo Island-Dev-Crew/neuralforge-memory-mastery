@@ -1,4 +1,4 @@
-# Layer coverage map — 2.2.0
+# Layer coverage map — 2.3.0
 
 Map routing, capture, compile, durable notes, lineage graph and recall to actual artifacts. File presence is structural evidence only. Record missing sidecars, unknown source authority, manual steps and unimplemented adapters; do not assign a health or security score from directory counts.
 

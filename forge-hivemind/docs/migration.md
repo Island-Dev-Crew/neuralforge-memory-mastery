@@ -1,4 +1,12 @@
-# Migration from 2.0/2.1
+# Upgrading to 2.3.0
+
+## From 2.2
+
+Keep your existing `2.2` sidecars, principal policy and compile manifests. Replace only the reviewed package, preserving old copies outside the live store. No record conversion is required. Existing CLI commands still work. Check scripts that parse receipts for new fields and the `2.3.0` helper version.
+
+Review active notes beneath archive or quarantine directories. They and their descendants are now excluded from selection. Historical conflicts use event time. More than 10,000 conflict pairs or 64 MiB of matched text on a full read stop the result. Use scoped [preview and read](memory-contract.md#preview-and-read) before retrieving larger stores.
+
+## From 2.0/2.1
 
 This release keeps legacy Markdown intact but changes executable contracts. Do not copy a new package over a live memory directory.
 
@@ -20,7 +28,7 @@ Rollback means restoring the owner-controlled snapshot and reviewing host settin
 
 ## Command and capability compatibility
 
-| Previous entry/capability | 2.2.0 local path | Deliberate change |
+| Previous entry/capability | 2.3.0 local path | Deliberate change |
 | --- | --- | --- |
 | scaffold.sh ROOT [TEMPLATES] | scaffold.sh ROOT / tool init | Fresh layout retained; no template-path argument, AGENTS overwrite or implied activation. |
 | activate.sh ROOT | Administrative audit alias | Structural coverage only; empty store is incomplete. |

@@ -1,4 +1,4 @@
-# Scoped inventory — 2.2.0
+# Scoped inventory — 2.3.0
 
 Ask for an explicit absolute project root. Inventory known memory tiers and owner-declared backups without reading secrets or unrelated paths. Run migrate to propose missing sidecars without writes. Preserve native stores and existing host settings; do not assume every Markdown file is a memory fact.
 

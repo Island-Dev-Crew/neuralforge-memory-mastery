@@ -1,0 +1,8 @@
+# Sample sidecars hash the exact Markdown bytes. Keep shell entry points portable.
+*.md text eol=lf
+*.json text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+VERSION text eol=lf
+*.webp binary

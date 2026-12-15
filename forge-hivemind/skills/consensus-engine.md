@@ -1,4 +1,4 @@
-# Evidence-aware review — 2.2.0
+# Evidence-aware review — 2.3.0
 
 Use independent source evidence, not votes, conductor status, model-family labels or latest-write order. The tool validates root-ID unions and prevents a summary from raising declared authority or retention. Duplicate roots count once. Distinct root IDs still do not prove independent authenticated observations; preserve uncertainty and request review when authority is unresolved.
 

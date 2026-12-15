@@ -1,4 +1,4 @@
-# Conservative conflict resolution — 2.2.0
+# Conservative conflict resolution — 2.3.0
 
 Run scripts/conflict-report.sh ROOT for administrative structural conflict candidates. Preserve competing source claims and mark unresolved when evidence is insufficient. An owner-approved correction closes the prior interval and creates a higher version with the same scope/claim key. Coordination rank and session count do not establish truth.
 

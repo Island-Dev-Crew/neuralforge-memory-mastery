@@ -1,4 +1,4 @@
-# Reviewed compilation — 2.2.0
+# Reviewed compilation — 2.3.0
 
 Use the bundled memory_tool.py prepare command with an explicit principal. It creates only a source manifest. Review extracted claims separately, write derived sidecars with preserved roots and authority, then explicitly accept. The package does not invoke an LLM or schedule background compaction.
 

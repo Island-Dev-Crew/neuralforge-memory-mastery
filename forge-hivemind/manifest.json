@@ -1,6 +1,6 @@
 {
   "name": "forge-hivemind",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Local multi-agent memory registry, scoped evidence and lineage review.",
   "author": "NeuralForge / Island Dev Crew LLC",
   "license": "MIT",
@@ -90,6 +90,10 @@
   "coverage": {
     "structural_contracts": true,
     "cli_scope_selection": true,
+    "read_only_init_plan": true,
+    "per_record_lineage_preview": true,
+    "selection_fingerprint": true,
+    "matched_body_byte_limit": true,
     "writer_authentication": false,
     "host_runtime_enforcement": false,
     "semantic_validation": false,

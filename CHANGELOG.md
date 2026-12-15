@@ -1,14 +1,28 @@
 # Changelog
 
-## Unreleased
+## 2.3.0 — 2026-12-14
 
-Development receipts identify the helper as `2.2.0+focused-recall`. Package and storage versions stay at their existing baselines until a release is chosen.
+### Review before writing or reading
+
+- Genesis now offers `init --plan`. It lists proposed writes, checks for an existing store and leaves the workspace unchanged.
+- Recall can narrow a reader with many grants to exactly one `--tenant` and `--project`. Supplying only one is invalid. An ungranted pair returns `denied` before catalog access.
+- Hivemind adds `select --preview --lineage` to show direct parent and root IDs per match without returning note bodies.
+- Inspect `selected_count` and `body_bytes` before choosing a note budget. Use `--expect-selection HASH` to reject changes to the query, matches or supporting records. Every read checks current permission and retention.
+- Limit matched body text with `--max-bytes N`. Full reads now stop above 64 MiB by default. Reduce scope if needed. No partial evidence is returned on overflow.
+- UTF-8 receipts work under ASCII output settings. A lost output pipe returns exit 2. Check workspace state before retrying a write.
+- Git now preserves LF on sample notes and scripts, so automatic newline conversion no longer invalidates the supplied content hashes.
+
+### Selection and compatibility
+
+The three package names and default prompts are unchanged. Existing 2.2 sidecars, access policies and compilation manifests require no conversion. See [upgrade notes](forge-recall/docs/migration.md) for changes affecting older queries.
 
 - Added `select --preview` and exact subject and attribute filters. Focused queries verify matches and ancestors. The administrative audit still checks all records.
 - Historical conflict reporting now uses the requested validity date. Retention uses the evaluation clock. Empty historical timestamps are invalid.
 - Selection excludes archive and quarantine folders throughout both record trees. Derived notes inherit those exclusions. Review any project that previously relied on active notes inside these folders.
 - Conflict receipts stop above 10,000 pairs to bound output. They return an explicit error without a partial result.
 - Added a historical disagreement to the Hivemind sample and distinct workflows for all three packages.
+
+Local checks exercise synthetic data. No model benchmark, runtime isolation or cross-model security certification is claimed.
 
 ## 2.2.0 — source prepared 2026-09-10
 

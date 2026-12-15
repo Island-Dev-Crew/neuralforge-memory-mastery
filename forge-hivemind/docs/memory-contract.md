@@ -1,4 +1,4 @@
-# Memory contract 2.2
+# Memory Mastery 2.3.0 · storage contract 2.2
 
 This is a local JSON/Markdown convention implemented by [memory_tool.py](../scripts/memory_tool.py), not an authenticated database or security sandbox. The host operator must protect files, identify the real caller, and bind that caller to the requested principal. A principal supplied on the command line is an assertion, not authentication.
 
@@ -37,11 +37,25 @@ Fresh initialization creates an empty principal map. `memory/ACCESS.md` is expla
 
 `select --principal NAME` loads the policy and validates metadata before returning any body. Unknown/no-grant principals are denied without reading the record catalog. For an admitted principal, only exact granted scopes, active state, known valid-from, current validity, and current retention are eligible. Quarantine/archive directories are excluded. Every derivation ancestor must also be eligible. Bodies are read and hash-checked only after filtering; no partial selection is emitted on failure. Metadata in other scopes is parsed for graph consistency, so invalid foreign metadata can cause denial of service.
 
+For project work, provide `--tenant TENANT --project PROJECT` together. The pair must exactly match a grant, including case. An ungranted pair returns `denied` before reading the catalog. One flag without its partner is invalid. Omit both only when reviewing **all** the reader's grants. These filters apply to `select` only. Administrative commands span scopes, and compilation considers every grant held by its principal.
+
 Selection returns eligible records in stable ID order. Use `--subject` and `--attribute` independently or together for exact, case-sensitive matching. Both filters must match when supplied together. Whitespace-only values are invalid. A focused selection verifies the bytes of each match and its entire derivation ancestry, even if an ancestor has a different claim key. It skips unrelated bodies. Structural validation of all metadata still applies. Use an authorized administrative audit to check all bodies.
 
 Directory components named `archive` or `quarantine` under either `memory/` or `life/` are excluded at any depth, ignoring case. This also excludes notes derived from them. Audit and residue checks still cover stored bytes in those directories.
 
-`--preview` returns `selected_ids`, deduplicated `root_evidence_ids`, conflict pairs and receipt metadata. It omits record text, source references, paths and other sidecar fields. IDs can identify sensitive material. The selection result is `preview` for matches or `insufficient_evidence` for none. Both exit 0. A denied reader receives neither list. Full selection still returns `selected` including the bodies. Each call evaluates the current files again.
+### Preview and read
+
+`--preview` returns `selected_ids`, deduplicated `root_evidence_ids`, conflict pairs and receipt metadata. It omits record text, paths and source references. Add `--lineage` to see direct parent IDs and root IDs for each match without its prose. Keep IDs, sizes and fingerprints private. Preview returns `preview` for matches or `insufficient_evidence` for none. Both exit 0. Denied readers receive neither IDs nor a fingerprint. Full selection returns `selected` including note content and metadata.
+
+| Field | How to use it |
+| --- | --- |
+| `selected_count` | Count matching records. Several can share a root. |
+| `body_bytes` | Budget the sum of original UTF-8 bytes of matching documents. Excludes metadata, JSON framing, and ancestors that only support the matches. This is not a token or process-memory limit. |
+| `selection_sha256` | Reissue the same query with `--expect-selection HASH` to reject changes before disclosing text. The fingerprint covers the asserted reader, explicit scope and claim filters, normalized historical date or live mode, ordered matches and canonical metadata including body hashes for matches and every derivation ancestor. |
+
+Every call rereads current grants and checks eligibility. The live clock keeps moving. A change to retention eligibility, supporting metadata or the set of matches invalidates the earlier selection. Unrelated notes and JSON formatting changes do not. A grant can still be revoked. This fingerprint does not authenticate a writer or prove that the preview was approved. Keep the same workspace and trusted helper throughout. There is no atomic snapshot across concurrent reads.
+
+Full reads default to **64 MiB** of matching body bytes. Set `--max-bytes N` to a smaller positive integer (1 through 67108864) to bound a task. Preview can measure larger matches and only applies this cap when explicitly provided. The tool returns `body_byte_limit` or `selection_changed` with exit 2 and no partial evidence. Narrow the query or review again before continuing. Never hide a conflict by keeping only the first result.
 
 ## Time, conflict, and lineage
 
@@ -61,7 +75,9 @@ Derived records cannot raise authority or extend a parent's retention; exact sco
 
 An owner/agent reviews only eligible evidence, creates derived Markdown plus sidecars, and checks semantic fidelity separately. `accept` requires unchanged input metadata/content, eligible derived outputs, and lineage coverage of every prepared input. Each output must descend from at least one prepared input; additional explicitly linked, eligible in-scope evidence parents are permitted. It writes one idempotent acceptance receipt. This proves structural coverage, not correct extraction or sentence-level support. Repeated captures can appear in later batches; the tool does not schedule compaction or automatically delete processed logs.
 
-Only `init`, `snapshot`, `registry-init`, `prepare`, and `accept` write. Initialization creates a fresh layout with deny-by-default policy and leaves existing agent instructions alone. Compile state lives under `.forge/compile/`; acceptance replacement is atomic per file. A lock serializes cooperating compile commands. A crash may leave a lock requiring operator recovery; multi-file transactions and hostile concurrent filesystem mutation are not supported.
+`init --plan` checks the same destination paths as `init` and returns the proposed directories, files and zero reader grants without writing anything. It cannot guarantee write permission or reserve paths. After approval, `init` checks again, creates the fresh layout with a deny-by-default policy and leaves existing agent instructions alone. Inspect a failed write before retrying.
+
+The other commands that write are `snapshot`, `registry-init`, `prepare` and `accept`. Compile state lives under `.forge/compile/`. Acceptance replacement is atomic per file. A lock serializes cooperating compile commands. A crash may leave a lock requiring operator recovery. Multi-file transactions and hostile concurrent filesystem mutation are unsupported.
 
 ## Local snapshots and registry
 
@@ -81,6 +97,6 @@ Absence means only no matching bytes in scanned files. It does not prove removal
 
 Python 3.10+; standard library only. Use an explicit absolute project root, never filesystem root or home. Each file is bounded to 4 MiB and a scan to 10,000 files; snapshots additionally stop at 64 MiB total input. Lineage paths are limited to 128 records and fail closed beyond that. Eligibility and ancestor closure are memoized per invocation to avoid repeated expansion of shared derivation paths. Symlinks and path traversal are rejected in managed paths. These are defensive validation checks, not an OS sandbox: do not run against an attacker-mutated filesystem or untrusted principal-policy files. Administrators may use `audit` across scopes; its record IDs and conflict candidates are not tenant-isolated output.
 
-JSON exit codes: 0 = operation-specific result (including insufficient evidence), 1 = denied, incomplete audit, or literal residue, 2 = invalid input/unsafe path/read error. Check the `status` field, not exit code alone. Every receipt says certification was not performed.
+The CLI emits UTF-8 JSON. Exit 0 indicates an operation-specific result (including insufficient evidence). Exit 1 indicates denial, incomplete audit or literal residue. Exit 2 covers invalid input, limits, a changed selection and I/O errors. Require both the expected status and a complete JSON receipt. Bad command syntax or a lost output pipe can leave no usable receipt. A failed output does not undo prior writes. Every receipt says certification was not performed.
 
 VMG-inspired coverage is metadata/lineage structure, CLI-local policy selection, compile receipts, and bounded residue scanning. Writer authentication, host-tool enforcement, semantic truth, behavioral poisoning defenses, transport security, and cross-model/security 2.5 certification are **not performed**.

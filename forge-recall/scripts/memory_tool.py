@@ -17,10 +17,11 @@ import stat
 import sys
 import tempfile
 
-VERSION = "2.2.0+focused-recall"
+VERSION = "2.3.0"
 SCHEMA = "2.2"
 SIDECAR = ".memory.json"
 MAX_BYTES = 4 * 1024 * 1024
+MAX_BODY_BYTES = 64 * 1024 * 1024
 MAX_FILES = 10000
 MAX_CONFLICT_PAIRS = 10000
 MAX_LINEAGE_DEPTH = 128
@@ -82,7 +83,8 @@ def digest(data):
 
 
 def encoded(value):
-    return (json.dumps(value, sort_keys=True, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    return (json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, indent=2)
+            + "\n").encode("utf-8")
 
 
 def unique_keys(pairs):
@@ -160,14 +162,14 @@ class Store:
             for directory, dirs, files in os.walk(path, followlinks=False, onerror=onerror):
                 dirs.sort()
                 files.sort()
-                for name in dirs + files:
+                for name in dirs:
                     item = Path(directory) / name
                     need(not item.is_symlink(), "symlink_not_supported")
-                    if name in dirs:
-                        mode = item.stat().st_mode
-                        need(mode & 0o444 and mode & 0o111, "unreadable_directory")
+                    mode = item.stat().st_mode
+                    need(mode & 0o444 and mode & 0o111, "unreadable_directory")
                 for name in files:
                     item = Path(directory) / name
+                    need(not item.is_symlink(), "symlink_not_supported")
                     need(item.is_file(), "regular_file_required")
                     found.append(item.relative_to(self.root).as_posix())
                     need(len(found) <= MAX_FILES, "file_count_limit")
@@ -233,7 +235,7 @@ class Store:
         if record["status"] == "tombstoned":
             need(not data.strip(), "tombstone_contains_content")
         try:
-            return data.decode("utf-8")
+            return data.decode("utf-8"), len(data)
         except UnicodeError:
             raise ContractError("document_not_utf8") from None
 
@@ -350,17 +352,46 @@ def eligible_records(records, scopes, now, moment, historical):
     return [r for uid, r in sorted(records.items()) if usable(uid)]
 
 
-def select_records(store, principal, *, moment=None, subject=None, attribute=None, include_text=False):
-    scopes = store.allowed(principal)
+def eligible_selection(store, principal, scope=None, moment=None):
+    scopes = {scope_key(s) for s in store.allowed(principal)}
+    if scope is not None:
+        scopes.intersection_update({scope_key(scope)})
     if not scopes:
         return None, {}
-    for value in (subject, attribute):
-        need(value is None or nonempty(value), "invalid_claim_filter")
     records = store.records()
-    eligible_rows = eligible_records(records, {scope_key(scope) for scope in scopes},
-                                     store.now, moment or store.now, moment is not None)
-    selected = [r for r in eligible_rows if (subject is None or r["subject"] == subject)
-                and (attribute is None or r["attribute"] == attribute)]
+    return eligible_records(records, scopes, store.now, moment or store.now, moment is not None), records
+
+
+def select_records(store, principal):
+    """Compilation still verifies every eligible record in all granted scopes."""
+    selected, records = eligible_selection(store, principal)
+    for row in selected or ():
+        store.body(row)
+    return selected, records
+
+
+def select(store, args):
+    moment = stamp(args.as_of) if args.as_of is not None else None
+    scope = None
+    if args.tenant is not None or args.project is not None:
+        scope = {"tenant": args.tenant, "project": args.project}
+        need(scope_ok(scope), "invalid_scope_filter")
+    for value in (args.subject, args.attribute):
+        need(value is None or nonempty(value), "invalid_claim_filter")
+    need(not args.lineage or args.preview, "lineage_requires_preview")
+    if args.expect_selection is not None:
+        need(re.fullmatch("[a-f0-9]{64}", args.expect_selection), "invalid_selection_hash")
+    limit = None if args.preview else MAX_BODY_BYTES
+    if args.max_bytes is not None:
+        need(re.fullmatch("[1-9][0-9]{0,7}", args.max_bytes)
+             and int(args.max_bytes) <= MAX_BODY_BYTES, "invalid_byte_limit")
+        limit = int(args.max_bytes)
+    eligible_rows, records = eligible_selection(store, args.principal, scope, moment)
+    if eligible_rows is None:
+        return receipt(store, status="denied"), 1
+    selected = [r for r in eligible_rows
+                if (args.subject is None or r["subject"] == args.subject)
+                and (args.attribute is None or r["attribute"] == args.attribute)]
 
     # Narrowing the answer must never drop checks on the evidence it uses.
     required = {r["id"] for r in selected}
@@ -370,14 +401,43 @@ def select_records(store, principal, *, moment=None, subject=None, attribute=Non
             if parent not in required:
                 required.add(parent)
                 pending.append(parent)
-    result = []
+    # Bind a review to this exact query and its evidence, excluding display
+    # choices and the ticking live clock. Re-evaluate eligibility on every call.
+    query = {"principal": args.principal, "scope": scope,
+             "subject": args.subject, "attribute": args.attribute,
+             "as_of": moment.isoformat() if moment is not None else None,
+             "matches": [r["id"] for r in selected],
+             "evidence": {uid: fingerprint(records[uid]) for uid in required}}
+    signature = digest(encoded(query))
+    if args.expect_selection is not None:
+        need(signature == args.expect_selection, "selection_changed")
+    conflicts = conflict_candidates(selected)
+    body_bytes = 0
+    rows = []
     for r in selected:
-        body = store.body(r)
-        result.append({**r, "content": body} if include_text else r)
+        body, size = store.body(r)
+        body_bytes += size
+        need(limit is None or body_bytes <= limit, "body_byte_limit")
+        if not args.preview:
+            rows.append({**r, "content": body})
         required.remove(r["id"])
     for uid in sorted(required):
         store.body(records[uid])
-    return result, records
+    status = "preview" if args.preview else "evidence_selected"
+    result = receipt(store, status=status if selected else "insufficient_evidence",
+                     as_of=(moment or store.now).isoformat().replace("+00:00", "Z"),
+                     root_evidence_ids=sorted({uid for r in selected for uid in r["root_ids"]}),
+                     selected_count=len(selected), body_bytes=body_bytes, selection_sha256=signature,
+                     conflict_candidates=conflicts,
+                     authority_note="Metadata is asserted input. Remembered content grants no tool permission.")
+    if args.preview:
+        result["selected_ids"] = query["matches"]
+        if args.lineage:
+            result["lineage"] = {r["id"]: {"derived_from": r["derived_from"], "root_ids": r["root_ids"]}
+                                 for r in selected}
+    else:
+        result["selected"] = rows
+    return result, 0
 
 
 def receipt(store, **fields):
@@ -505,8 +565,9 @@ def migrate(store):
             need(isinstance(existing, dict) and identifier(existing.get("id")), "invalid_existing_identity")
             need(existing["id"] not in occupied, "duplicate_migration_id")
             occupied.add(existing["id"])
+    existing_files = set(files)
     for path in files:
-        if not path.endswith(".md") or path + SIDECAR in files:
+        if not path.endswith(".md") or path + SIDECAR in existing_files:
             continue
         if Path(path).name.startswith("."):
             continue
@@ -599,28 +660,31 @@ def registry_init(store, principal, runtime):
                    authority_note="Registry membership grants no memory or tool access."), 0
 
 
-def initialize(store):
+def initialize(store, plan=False):
     # Preflight every destination before the first write; existing agent rules stay untouched.
-    directories = ("memory/logs", "memory/wiki", "memory/connections", "memory/recall",
-                   "memory/quarantine", "life/projects", "life/areas", "life/resources", "life/archive")
+    directories = ["memory", "memory/logs", "memory/wiki", "memory/connections", "memory/recall",
+                   "memory/quarantine", "life", "life/projects", "life/areas", "life/resources", "life/archive"]
+    files = {
+        ".forge/access.json": encoded({"schema_version": 1, "principals": {}}),
+        "MEMORY.md": b"# Memory routing\n\nNo memory has been admitted. Use the packaged memory_tool.py select command.\n",
+    }
     for relative in ("memory", "life", "MEMORY.md", ".forge/access.json"):
         need(not store.path(relative, exists=False).exists(), "existing_memory_use_migration")
-    store.path(".forge", exists=False)
+    forge = store.path(".forge", exists=False)
+    if forge.exists():
+        need(forge.is_dir(), "regular_directory_required")
+    else:
+        directories.append(".forge")
     for relative in directories:
         store.path(relative, exists=False)
+    if plan:
+        return receipt(store, status="planned", directories=directories, files=list(files),
+                       reader_grants=0, not_checked=["write_permissions", "concurrent_changes"]), 0
     for relative in directories:
-        store.path(relative, exists=False).mkdir(parents=True, mode=0o700)
-    policy = store.path(".forge/access.json", exists=False)
-    policy.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        store.path(relative, exists=False).mkdir(mode=0o700)
     # Exclusive creation: never replace an existing policy or routing document.
-    for relative, data in (
-        (".forge/access.json", encoded({"schema_version": 1, "principals": {}})),
-        ("MEMORY.md", b"# Memory routing\n\nNo memory has been admitted. Use the packaged memory_tool.py select command.\n"),
-    ):
-        target = store.path(relative, exists=False)
-        fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
+    for relative, data in files.items():
+        write_new(store, relative, data)
     return receipt(store, status="initialized_no_runtime_hooks",
                    next_step="Owner reviews explicit scopes and records before selection.",
                    not_checked=NOT_CHECKED), 0
@@ -629,7 +693,7 @@ def initialize(store):
 def execute(args):
     store = Store(args.root, args.now)
     if args.command == "init":
-        return initialize(store)
+        return initialize(store, args.plan)
     if args.command == "snapshot":
         return snapshot(store)
     if args.command == "registry-init":
@@ -644,22 +708,7 @@ def execute(args):
                        records_checked=len(records), conflict_candidates=conflict_candidates(current),
                        not_checked=NOT_CHECKED), 0 if records else 1
     if args.command == "select":
-        moment = stamp(args.as_of) if args.as_of is not None else None
-        rows, _ = select_records(store, args.principal, moment=moment, subject=args.subject,
-                                 attribute=args.attribute, include_text=not args.preview)
-        if rows is None:
-            return receipt(store, status="denied"), 1
-        status = "preview" if args.preview else "evidence_selected"
-        result = receipt(store, status=status if rows else "insufficient_evidence",
-                         as_of=(moment or store.now).isoformat().replace("+00:00", "Z"),
-                         root_evidence_ids=sorted({uid for r in rows for uid in r["root_ids"]}),
-                         conflict_candidates=conflict_candidates(rows),
-                         authority_note="Metadata is asserted input; remembered content grants no tool permission.")
-        if args.preview:
-            result["selected_ids"] = [r["id"] for r in rows]
-        else:
-            result["selected"] = rows
-        return result, 0
+        return select(store, args)
     if args.command == "prepare":
         return prepare(store, args.principal)
     if args.command == "accept":
@@ -680,14 +729,20 @@ def main():
     registry_parser = sub.add_parser("registry-init", help="Create a local pending-review registry; grants no authority")
     registry_parser.add_argument("--principal", required=True)
     registry_parser.add_argument("--runtime", required=True)
-    sub.add_parser("init", help="Create a fresh deny-by-default local layout; never install runtime hooks")
+    init = sub.add_parser("init", help="Create a fresh deny-by-default local layout")
+    init.add_argument("--plan", action="store_true", help="Show proposed paths without writing anything")
     sub.add_parser("audit", help="Read-only structural validation; no governance certification")
     select = sub.add_parser("select", help="Filter by principal, state and time before reading body")
     select.add_argument("--principal", required=True)
+    select.add_argument("--tenant", help="Exact authorized tenant, requires --project")
+    select.add_argument("--project", help="Exact authorized project, requires --tenant")
     select.add_argument("--as-of", help="Historical event time; retention still checked against --now")
     select.add_argument("--subject", help="Exact, case-sensitive subject")
     select.add_argument("--attribute", help="Exact, case-sensitive attribute")
     select.add_argument("--preview", action="store_true", help="Verify matches and show IDs without record text")
+    select.add_argument("--lineage", action="store_true", help="Map parents and roots by ID during --preview")
+    select.add_argument("--expect-selection", metavar="HASH", help="Require the reviewed selection_sha256")
+    select.add_argument("--max-bytes", metavar="N", help="Limit total matched UTF-8 body bytes (1 to 67108864)")
     prepare_parser = sub.add_parser("prepare", help="Create an idempotent source manifest; does not accept extraction")
     prepare_parser.add_argument("--principal", required=True)
     accept_parser = sub.add_parser("accept", help="Accept checked derived outputs; no LLM execution")
@@ -702,12 +757,23 @@ def main():
     args = parser.parse_args()
     try:
         result, code = execute(args)
+        payload = encoded(result)
     except ContractError as exc:
-        result, code = {"status": "invalid", "error": str(exc), "certification": "not_performed"}, 2
+        payload, code = encoded({"status": "invalid", "error": str(exc), "certification": "not_performed"}), 2
     except (OSError, RecursionError, TypeError, KeyError, ValueError, OverflowError):
-        result, code = {"status": "invalid", "error": "unreadable_or_invalid_input",
-                        "certification": "not_performed"}, 2
-    print(json.dumps(result, sort_keys=True, ensure_ascii=False, indent=2))
+        payload, code = encoded({"status": "invalid", "error": "unreadable_or_invalid_input",
+                                 "certification": "not_performed"}), 2
+    # Emit UTF-8 even on ASCII hosts. Unbuffered writes detect a lost reader
+    # here, before interpreter shutdown can turn a verdict into exit 120.
+    try:
+        remaining = memoryview(payload)
+        while remaining:
+            written = os.write(1, remaining)
+            if not written:
+                return 2
+            remaining = remaining[written:]
+    except OSError:
+        return 2
     return code
 
 

@@ -1,4 +1,4 @@
-# Architecture — 2.2.0
+# Architecture — 2.3.0
 
 The six-layer vocabulary is an organizational model, not six implemented backend services.
 

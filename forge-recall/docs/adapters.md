@@ -1,6 +1,6 @@
 # Optional adapters — disabled by default
 
-2.2.0 ships no provider SDK, cloud exporter, transcription service, screenshot hook, embedding backend, or native agent-runtime integration. An environment variable or discovered credential is never consent to install a package, send data, or enable persistence.
+2.3.0 ships no provider SDK, cloud exporter, transcription service, screenshot hook, embedding backend, or native agent-runtime integration. An environment variable or discovered credential is never consent to install a package, send data, or enable persistence.
 
 Before building an adapter, obtain explicit approval for the provider, data categories, tenant/project, real principal mapping, processing location, cost, retention, deletion workflow, and exact host permissions. Use synthetic input first. Keep credentials in the host secret manager; never store them in memory, reports, sidecars, shell examples, or logs.
 
@@ -18,4 +18,4 @@ Voice and vision require separate, informed permission for capture and transmiss
 
 Use a project virtual environment and pinned/reviewed dependencies if an adapter is later authorized. Never modify system Python to bypass package-management protection. Native runtime documentation and actual hook registration must be checked for the chosen host; file presence is not proof an integration runs.
 
-For 2.2.0, use manual owner-reviewed capture and scoped CLI output. Behavioral injection tests, authenticated multi-agent transport, cross-model review, and provider-specific deletion verification require separate implementation and evidence.
+For 2.3.0, use manual owner-reviewed capture and scoped CLI output. Behavioral injection tests, authenticated multi-agent transport, cross-model review, and provider-specific deletion verification require separate implementation and evidence.

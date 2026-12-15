@@ -1,6 +1,13 @@
-# Amendment summary — 2.2.0
+# Amendment summary — 2.3.0
 
-This release supersedes the 2.0/2.1 operational prose. Prior versions remain in Git history; historical claims are not current release evidence.
+Version 2.3.0 keeps the 2.2 storage format. Each standalone package includes the same helper.
+
+- Review fresh setup paths with `init --plan` before approving a write.
+- Preview exact claims within a tenant and project. Inspect parent and root IDs using `--preview --lineage`.
+- Require the reviewed selection fingerprint and limit the UTF-8 bytes returned on an authorized read.
+- Historical comparisons use event time while retention stays current. Archive and quarantine exclusions apply through the full derivation chain.
+
+## Retained from 2.2
 
 - Shared structured sidecars, explicit scope/time/state selection and non-escalating lineage.
 - Parsed structural coverage replaces presence-only governance/activation/sync verdicts.

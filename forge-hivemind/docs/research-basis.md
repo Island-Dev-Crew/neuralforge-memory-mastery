@@ -1,4 +1,6 @@
-# Research basis and evidence limits — 2.2.0
+# Research basis and evidence limits
+
+This is the research review from 2.2.0. Version 2.3.0 adds local controls and tests without claiming a new literature review or independent benchmark results.
 
 Reviewed 2026-09-09–10. Primary sources informed the design; no paper benchmark was reproduced here. The implementation is a deterministic local contract, not a reproduction of any cited system.
 

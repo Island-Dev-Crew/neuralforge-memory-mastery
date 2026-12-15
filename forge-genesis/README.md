@@ -6,6 +6,16 @@ Plan a new memory store with no reader grants by default. The standalone package
 
 [Start an empty project](examples/fresh-generic.md) · [Ask a coding agent for a setup plan](examples/fresh-claude-code.md)
 
+## See the plan before creating a store
+
+Choose a fresh absolute directory you control. This check only lists proposed paths.
+
+```sh
+python3 scripts/memory_tool.py --root /absolute/fresh-project init --plan
+```
+
+Look for `planned` and `reader_grants` equal to zero. If the workspace has a store already, stop and [review migration](docs/migration.md). Plain `init` creates files and needs separate approval.
+
 ## Try the sample
 
 Run from this package directory. These examples use bundled synthetic records and a demonstration grant.

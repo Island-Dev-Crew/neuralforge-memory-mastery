@@ -1,4 +1,4 @@
-# Runtime observation — 2.2.0
+# Runtime observation — 2.3.0
 
 Inspect only owner-scoped host files to describe a likely runtime. scripts/detect-runtime.sh is a file-presence heuristic; it neither verifies versions nor proves hook support. Do not read secrets or scan unrelated projects. Report unknown when ambiguous. No installation follows from detection.
 

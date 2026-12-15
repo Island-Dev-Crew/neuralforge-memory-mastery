@@ -12,10 +12,11 @@ Run from this package directory. These examples use bundled synthetic records an
 
 ```sh
 python3 scripts/memory_tool.py --root "$PWD/examples/sample-workspace" \
-  --now 2026-09-10T12:00:00Z select --principal demo-reader --preview
+  --now 2026-09-10T12:00:00Z select --principal demo-reader \
+  --tenant demo --project sample --subject synthetic-service --attribute color --preview
 ```
 
-Look for `sample-service` under `selected_ids`. Remove `--preview` to see the synthetic note. A real project requires a verified reader and owner-approved policy. Never copy the demo grants to a live project.
+Expect one record, `sample-service`, with 31 UTF-8 body bytes. Copy the reviewed `selection_sha256` value. Replace `--preview` with `--expect-selection HASH --max-bytes 31`, substituting that value for HASH. The note says blue. Repeat with a budget of 30 and the command returns `body_byte_limit` without any note. Never copy demo grants to a live project.
 
 ## Next steps
 

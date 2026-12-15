@@ -1,4 +1,4 @@
-# Exact scope routing — 2.2.0
+# Exact scope routing — 2.3.0
 
 An operator grants explicit tenant/project pairs in access.json. Route only through select with the host-authenticated principal. No wildcard, default shared scope, model-selected principal, or cross-scope derivation is supported. Different tenants must also remain separated in remote indexes, caches and logs if adapters are later built.
 

@@ -4,7 +4,7 @@ All commands use the script shipped inside this package. Python 3.10+ is require
 
 ## Fresh setup
 
-After explicit owner approval: `python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace init`.
+Run `python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace init --plan`. Review every proposed file and directory. After explicit owner approval, repeat without `--plan`.
 
 The target must already exist and have no memory/life/routing store or access policy. Existing AGENTS.md is preserved. Initialization creates directories, a routing note, and a deny-by-default JSON policy. No memory facts, runtime hooks, schedules, or cloud connections are created. A fresh empty audit is incomplete, not a readiness pass. A failed initialization may leave partial new directories; inspect before retrying.
 
@@ -12,23 +12,26 @@ The target must already exist and have no memory/life/routing store or access po
 
 Start with read-only `migrate`, then the owner review in [migration.md](migration.md). For an admitted store: `python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace audit`. An audit is administrative and may expose record IDs across scopes. It does not authenticate the caller.
 
-For scoped recall, replace NAME with the confirmed reader and choose the exact subject and attribute stored in your records.
+For scoped recall, replace NAME with the confirmed reader. Use the exact tenant, project, subject and attribute stored in the records.
 
 ```sh
 python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace select \
-  --principal NAME --subject synthetic-service --attribute color --preview
+  --principal NAME --tenant TENANT --project PROJECT \
+  --subject synthetic-service --attribute color --preview
 ```
 
-Both filters are optional and case-sensitive. Preview checks the matching files and ancestors but returns IDs without bodies. Keep these IDs private. Stop on denial, invalid data or insufficient evidence. For conflicts, identify the sources that would settle them. Request full records only within the approved scope by repeating the query without `--preview`. Recheck the returned IDs because the files can change between calls.
+The tenant and project go together. Omitting both includes every granted scope. Subject and attribute are each optional. Matching is case-sensitive. Preview verifies matches and ancestors without returning prose. Add `--lineage` to map each selected ID to direct parents and roots. Keep IDs and receipts private.
+
+Stop on denial, invalid data or insufficient evidence. For conflicts, name the sources that would settle them. If a full read is authorized, check the preview's `body_bytes` against the task budget. Repeat the query with exactly the same filters, replacing `--preview` and any `--lineage` with `--expect-selection HASH --max-bytes 4096`. Replace HASH with the reviewed `selection_sha256` and adjust the example byte limit to fit the task. A stale selection or oversized result returns no records. Preview again or narrow the question. The byte limit covers note bodies only.
 
 Use `--as-of` after `select` for historical event validity. Only use `--now` before the command for synthetic tests. It overrides the clock that enforces retention. Integrations must prevent callers from changing that clock or accessing files outside their grants.
 
 ## Compilation
 
-1. Run `python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace prepare --principal demo-reader`.
+1. Confirm authority over **all** grants for the named principal. Run `python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace prepare --principal NAME` only with owner approval.
 2. Read the returned manifest and only its eligible source documents. Review extraction semantically; retain raw source IDs.
 3. Create new derived Markdown and adjacent sidecars under memory/wiki or life. Do not grant new authority. All prepared inputs must appear transitively in output lineage.
-4. Run `audit`, then `python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace accept --principal demo-reader --batch BATCH_SHA256 --outputs OUTPUT_ID`.
+4. Run an approved administrative `audit`. After owner review and approval, run `python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace accept --principal NAME --batch BATCH_SHA256 --outputs OUTPUT_ID`.
 5. Check JSON status and receipt. Inputs changed since prepare, missing outputs, invalid lineage, denied scopes, and stale state fail closed. Preparation alone is not completion.
 
 There is no LLM invocation, token estimator, background job, implicit promotion, or automatic source deletion. Extraction quality remains a separate review. Acceptance covers source IDs, not each individual claim.

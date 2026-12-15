@@ -1,4 +1,4 @@
-# Owner-reviewed additions — 2.2.0
+# Owner-reviewed additions — 2.3.0
 
 Identify a concrete gap with a reproducible local check. Propose the smallest additive change, scope and rollback. Obtain approval before creating policy, sidecars, snapshots or derived notes. Preserve original bytes. Never infer permission to migrate a provider backend or replace agent rules.
 

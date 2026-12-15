@@ -1,4 +1,4 @@
-# Evidence-preserving index — 2.2.0
+# Evidence-preserving index — 2.3.0
 
 An index is a routing aid, not a canonical truth store. Propose pointers to admitted scoped records; avoid copying sensitive bodies into globally loaded routing files. If generating a summary, give it its own sidecar and derivation lineage. The selector returns eligible records in stable ID order; no vector index is installed.
 

@@ -5,7 +5,13 @@ From the package root, try the [packaged sample](sample-workspace/memory/wiki/se
 For a disposable exercise, the following commands create a new directory and initialize it. Run them only if you want those local writes. Leave existing projects untouched.
 
 ```sh
-workspace=$(mktemp -d) && python3 scripts/memory_tool.py --root "$workspace" init
+workspace=$(mktemp -d) && python3 scripts/memory_tool.py --root "$workspace" init --plan
+```
+
+Expect `planned`, zero reader grants and two proposed files. Inspect the list of directories. Only after approving these writes, use the same shell to initialize the disposable directory.
+
+```sh
+python3 scripts/memory_tool.py --root "$workspace" init
 ```
 
 Expect `initialized_no_runtime_hooks`. Record the printed directory from `printf '%s\n' "$workspace"`. If setup failed, stop here. In the same shell, run the following separately.

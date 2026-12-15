@@ -12,10 +12,11 @@ Run from this package directory. These examples use bundled synthetic records an
 
 ```sh
 python3 scripts/memory_tool.py --root "$PWD/examples/sample-workspace" \
-  --now 2026-09-10T12:00:00Z select --principal demo-reader --preview
+  --now 2026-09-10T12:00:00Z select --principal demo-reader \
+  --tenant demo --project sample --as-of 2026-08-20T00:00:00Z --preview --lineage
 ```
 
-Look for `sample-service` under `selected_ids`. Remove `--preview` to see the synthetic note. A real project requires a verified reader and owner-approved policy. Never copy the demo grants to a live project.
+Look for the pair `earlier-a` and `earlier-b`. Check each record's `lineage`. The observations declare different roots, which still need independent review. Remove only the `--as-of` flag and date to check the later single record. Never copy demo grants to a live project.
 
 ## Next steps
 

@@ -1,6 +1,7 @@
 """Synthetic contract tests; no models, network, credentials, or user memory."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -166,7 +167,7 @@ class MemoryContractTests(unittest.TestCase):
         preview = self.run_tool("select", *args, "--preview")
         self.assertEqual(preview["selected_ids"], ["one", "two"])
         self.assertEqual(preview["status"], "preview")
-        self.assertEqual(preview["tool_version"], "2.2.0+focused-recall")
+        self.assertEqual(preview["tool_version"], "2.3.0")
         self.assertEqual(preview["root_evidence_ids"], ["root", "two"])
         self.assertEqual(preview["conflict_candidates"], [["one", "two"]])
         self.assertNotIn("selected", preview)
@@ -175,6 +176,175 @@ class MemoryContractTests(unittest.TestCase):
         full = self.run_tool("select", *args)
         self.assertEqual([r["content"] for r in full["selected"]], ["A_PRIVATE", "B_PRIVATE"])
         self.assertEqual(self.snapshot(), before)
+
+    def test_single_grant_selection_skips_other_granted_bodies(self):
+        for tenant, project in [("a", "other"), ("b", "demo")]:
+            scope = {"tenant": tenant, "project": project}
+            self.policy["principals"]["alice"].append(scope)
+            other = self.unit(tenant + project, scope=scope)
+            (self.root / other["document"]).write_text("stale")
+        self.write_json(".forge/access.json", self.policy)
+        self.unit("allowed")
+        args = ["--principal", "alice", "--tenant", "a", "--project", "demo"]
+        preview = self.run_tool("select", *args, "--preview")
+        self.assertEqual(preview["selected_ids"], ["allowed"])
+        self.assertEqual(self.run_tool("select", *args)["selected_count"], 1)
+        self.assertEqual(self.run_tool("select", "--principal", "alice", expected=2)["error"],
+                         "content_hash_mismatch")
+
+    def test_partial_or_invalid_scope_never_falls_back_to_all_grants(self):
+        self.unit()
+        for scope in (["--tenant", "a"], ["--project", "demo"],
+                      ["--tenant", "*", "--project", "demo"]):
+            result = self.run_tool("select", "--principal", "alice", *scope, expected=2)
+            self.assertEqual(result["error"], "invalid_scope_filter")
+            self.assertNotIn("selected", result)
+
+    def test_ungranted_scope_is_denied_before_parsing_catalog(self):
+        self.write_json("memory/broken.md.memory.json", {})
+        result = self.run_tool("select", "--principal", "alice", "--tenant", "a",
+                               "--project", "Demo", "--preview", expected=1)
+        self.assertEqual(result["status"], "denied")
+        self.assertNotIn("selection_sha256", result)
+
+    def test_lineage_maps_declared_sources_without_returning_notes_or_refs(self):
+        self.unit("source", "PRIVATE", subject="original")
+        self.unit("summary", "PRIVATE", source_refs=["PRIVATE"], derived_from=["source"],
+                  root_ids=["source"])
+        self.unit("echo", "PRIVATE", derived_from=["summary"], root_ids=["source"])
+        args = ["--principal", "alice", "--subject", "project"]
+        preview = self.run_tool("select", *args, "--preview", "--lineage")
+        self.assertEqual(preview["lineage"], {
+            "summary": {"derived_from": ["source"], "root_ids": ["source"]},
+            "echo": {"derived_from": ["summary"], "root_ids": ["source"]}})
+        self.assertNotIn("PRIVATE", json.dumps(preview))
+        self.assertNotIn("lineage", self.run_tool("select", *args, "--preview"))
+        self.assertEqual(self.run_tool("select", *args, "--lineage", expected=2)["error"],
+                         "lineage_requires_preview")
+
+    def test_byte_limit_counts_utf8_matches_only_never_truncates_a_conflict(self):
+        self.unit("parent", "An ancestor outside the returned claim.", subject="original")
+        self.unit("child", "🧭", derived_from=["parent"], root_ids=["parent"])
+        self.unit("other", "é")
+        args = ["--principal", "alice", "--subject", "project"]
+        preview = self.run_tool("select", *args, "--preview")
+        self.assertEqual((preview["selected_count"], preview["body_bytes"]), (2, 6))
+        full = self.run_tool("select", *args, "--max-bytes", "6")
+        self.assertEqual(full["body_bytes"], 6)
+        self.assertEqual(full["conflict_candidates"], [["child", "other"]])
+        for limit in ("5", "0", "-1", "foo", "67108865"):
+            result = self.run_tool("select", *args, "--max-bytes", limit, expected=2)
+            self.assertEqual(result["error"], "body_byte_limit" if limit == "5" else "invalid_byte_limit")
+            self.assertNotIn("selected", result)
+            self.assertNotIn("conflict_candidates", result)
+
+    def test_selection_guard_tracks_claims_and_full_ancestry_even_for_same_ids(self):
+        args = ["--principal", "alice", "--subject", "project"]
+        self.unit("source", subject="original")
+        self.unit("summary", "PRIVATE", derived_from=["source"], root_ids=["source"])
+        self.unit("other", subject="different")
+        preview = self.run_tool("select", *args, "--preview")
+        guard = preview["selection_sha256"]
+        self.assertRegex(guard, "^[0-9a-f]{64}$")
+        self.unit("other", "Unrelated change", subject="different")
+        selected = self.run_tool("select", *args, "--expect-selection", guard, "--max-bytes", "32")
+        self.assertEqual(selected["selection_sha256"], guard)
+        self.assertEqual(selected["selected"][0]["content"], "PRIVATE")
+        self.unit("source", subject="original", source_refs=["fixture:updated"])
+        changed = self.run_tool("select", *args, "--expect-selection", guard, expected=2)
+        self.assertEqual(changed["error"], "selection_changed")
+        self.assertNotIn("PRIVATE", json.dumps(changed))
+        guard = self.run_tool("select", *args, "--preview")["selection_sha256"]
+        self.unit("summary", "REPLACED", derived_from=["source"], root_ids=["source"])
+        self.assertEqual(self.run_tool("select", *args, "--expect-selection", guard,
+                                       expected=2)["error"], "selection_changed")
+
+    def test_selection_guard_binds_query_and_principal_but_never_grants_access(self):
+        self.unit()
+        self.policy["principals"]["bob"] = self.policy["principals"]["alice"]
+        self.write_json(".forge/access.json", self.policy)
+        guard = self.run_tool("select", "--principal", "alice", "--preview")["selection_sha256"]
+        for query in (["bob"], ["alice", "--subject", "project"], ["alice", "--as-of", NOW],
+                      ["alice", "--tenant", "a", "--project", "demo"]):
+            changed = self.run_tool("select", "--principal", *query, "--expect-selection", guard,
+                                    expected=2)
+            self.assertEqual(changed["error"], "selection_changed")
+        self.write_json(".forge/access.json", {"schema_version": 1, "principals": {}})
+        denied = self.run_tool("select", "--principal", "alice", "--expect-selection", guard, expected=1)
+        self.assertEqual(denied["status"], "denied")
+        self.assertNotIn("selected", denied)
+
+    def test_guard_rechecks_hashes_and_detects_new_conflict_before_disclosure(self):
+        record = self.unit("one")
+        args = ["--principal", "alice"]
+        guard = self.run_tool("select", *args, "--preview")["selection_sha256"]
+        path = self.root / record["document"]
+        path.write_bytes(b"changed")
+        self.assertEqual(self.run_tool("select", *args, "--expect-selection", guard,
+                                       expected=2)["error"], "content_hash_mismatch")
+        self.unit("one")
+        self.unit("two", "Competing note")
+        result = self.run_tool("select", *args, "--expect-selection", guard, expected=2)
+        self.assertEqual(result["error"], "selection_changed")
+        self.assertNotIn("selected", result)
+        self.assertEqual(self.run_tool("select", *args, "--expect-selection", "", expected=2)["error"],
+                         "invalid_selection_hash")
+
+    def test_json_stdout_is_utf8_even_with_ascii_locale(self):
+        self.unit(text="記憶")
+        result = subprocess.run([sys.executable, str(TOOL), "--root", str(self.root),
+                                 "--now", NOW, "select", "--principal", "alice"],
+                                capture_output=True, env={**os.environ, "PYTHONIOENCODING": "ascii"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["selected"][0]["content"], "記憶")
+
+    def test_closed_stdout_does_not_report_success_or_python_shutdown_error(self):
+        self.unit(text="PRIVATE")
+        reader, writer = os.pipe()
+        os.close(reader)
+        with os.fdopen(writer, "wb") as closed_pipe:
+            result = subprocess.run([sys.executable, str(TOOL), "--root", str(self.root),
+                                     "--now", NOW, "select", "--principal", "alice"],
+                                    stdout=closed_pipe, stderr=subprocess.PIPE)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn(b"PRIVATE", result.stderr)
+        self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_guard_applies_current_retention_on_a_later_read(self):
+        self.unit("one", retention_until="2026-09-10T00:00:00Z")
+        args = ["--principal", "alice", "--as-of", "2026-08-15T00:00:00Z"]
+        guard = self.run_tool("select", *args, "--preview")["selection_sha256"]
+        for now, code in [("2026-09-09T13:00:00Z", 0), ("2026-09-10T00:00:00Z", 2)]:
+            result = subprocess.run([sys.executable, str(TOOL), "--root", str(self.root),
+                                     "--now", now, "select", *args, "--expect-selection", guard],
+                                    capture_output=True)
+            self.assertEqual(result.returncode, code)
+            if code:
+                self.assertEqual(json.loads(result.stdout)["error"], "selection_changed")
+
+    def test_preview_budget_and_empty_results_are_explicit(self):
+        self.unit("item", "test")
+        args = ["--principal", "alice", "--preview", "--lineage", "--max-bytes", "3"]
+        over = self.run_tool("select", *args, expected=2)
+        self.assertEqual(over["error"], "body_byte_limit")
+        self.assertNotIn("lineage", over)
+        empty = self.run_tool("select", *args, "--subject", "absent")
+        self.assertEqual(empty["status"], "insufficient_evidence")
+        self.assertEqual((empty["selected_count"], empty["body_bytes"], empty["lineage"]), (0, 0, {}))
+
+    def test_equivalent_timezones_use_same_selection_hash(self):
+        self.unit()
+        args = ["--principal", "alice", "--as-of"]
+        preview = self.run_tool("select", *args, "2026-08-15T02:00:00+02:00", "--preview")
+        full = self.run_tool("select", *args, "2026-08-15T00:00:00Z",
+                             "--expect-selection", preview["selection_sha256"])
+        self.assertEqual(full["selected_count"], 1)
+
+    def test_malformed_unicode_in_sidecar_fails_without_showing_a_record(self):
+        self.unit("item", "PRIVATE", extra="\ud800")
+        result = self.run_tool("select", "--principal", "alice", expected=2)
+        self.assertEqual(result["status"], "invalid")
+        self.assertNotIn("PRIVATE", json.dumps(result))
 
     def test_focus_requires_exact_matches_and_denies_ungranted_preview(self):
         self.unit("one")
@@ -372,6 +542,35 @@ class MemoryContractTests(unittest.TestCase):
                 shutil.copytree(REPO / package, copied)
                 self.run_tool("audit", tool=copied / "scripts" / "memory_tool.py")
 
+    def test_init_plan_is_read_only_and_matches_actual_paths(self):
+        for existing in (False, True):
+            with tempfile.TemporaryDirectory() as location:
+                root = Path(location).resolve()
+                if existing:
+                    (root / ".forge").mkdir()
+                (root / "AGENTS.md").write_text("Keep me")
+                inventory = lambda: {p.relative_to(root).as_posix() for p in root.rglob("*")}
+                before = inventory()
+                plan = self.run_tool("init", "--plan", root=root)
+                self.assertEqual(plan["status"], "planned")
+                self.assertEqual(inventory(), before)
+                self.assertEqual(plan["files"], [".forge/access.json", "MEMORY.md"])
+                self.run_tool("init", root=root)
+                self.assertEqual(set(plan["directories"] + plan["files"]), inventory() - before)
+                self.assertEqual((root / "AGENTS.md").read_text(), "Keep me")
+
+    def test_init_plan_rejects_existing_store_and_rechecks_before_writes(self):
+        before = self.snapshot()
+        result = self.run_tool("init", "--plan", expected=2)
+        self.assertEqual(result["error"], "existing_memory_use_migration")
+        self.assertEqual(before, self.snapshot())
+        with tempfile.TemporaryDirectory() as location:
+            root = Path(location).resolve()
+            self.run_tool("init", "--plan", root=root)
+            (root / ".forge").write_bytes(b"busy")
+            self.run_tool("init", root=root, expected=2)
+            self.assertFalse((root / "memory").exists())
+
     def test_init_is_deny_by_default_and_preserves_agent_rules(self):
         with tempfile.TemporaryDirectory() as location:
             root = Path(location).resolve()
@@ -544,7 +743,9 @@ class MemoryContractTests(unittest.TestCase):
         for package in PACKAGES:
             directory = REPO / package
             manifest = json.loads((directory / "manifest.json").read_text())
-            self.assertEqual(manifest["version"], "2.2.0")
+            self.assertEqual(manifest["version"], "2.3.0")
+            self.assertEqual(manifest["memory_model"]["schema_version"], "2.2")
+            self.assertEqual((REPO / "VERSION").read_text().strip(), manifest["version"])
             self.assertEqual(manifest["coverage"]["cross_model_security_2_5"], "not_performed")
             self.assertIn("scripts/memory_tool.py", manifest["scripts"])
             for kind in ("scripts", "skills", "templates", "references", "examples"):
@@ -584,6 +785,28 @@ class MemoryContractTests(unittest.TestCase):
                                          str(self.root), *alias[1:]], text=True, capture_output=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(json.loads(result.stdout)["certification"], "not_performed")
+
+    def test_standalone_packages_agree_on_guarded_sample_and_budget(self):
+        guards = set()
+        for package in PACKAGES:
+            with tempfile.TemporaryDirectory() as location:
+                copy = Path(location) / package
+                shutil.copytree(REPO / package, copy)
+                options = {"root": (copy / "examples/sample-workspace").resolve(),
+                           "tool": copy / "scripts/memory_tool.py"}
+                args = ["--principal", "demo-reader", "--tenant", "demo", "--project", "sample",
+                        "--subject", "synthetic-service", "--attribute", "color"]
+                preview = self.run_tool("select", *args, "--preview", "--lineage", **options)
+                guards.add(preview["selection_sha256"])
+                self.assertEqual(preview["body_bytes"], 31)
+                self.assertEqual(preview["selected_count"], 1)
+                self.assertEqual(preview["lineage"]["sample-service"]["root_ids"], ["sample-service"])
+                guarded = [*args, "--expect-selection", preview["selection_sha256"], "--max-bytes"]
+                read = self.run_tool("select", *guarded, "31", **options)
+                self.assertEqual(read["selected"][0]["content"], "Synthetic service color: blue.\n")
+                denied = self.run_tool("select", *guarded, "30", expected=2, **options)
+                self.assertEqual(denied["error"], "body_byte_limit")
+        self.assertEqual(len(guards), 1)
 
     def test_packaged_synthetic_example_is_admitted(self):
         for package in PACKAGES:
