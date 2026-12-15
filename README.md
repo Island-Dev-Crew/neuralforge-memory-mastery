@@ -1,10 +1,10 @@
-# ![NeuralForge Memory Mastery](docs/memory-mastery.webp)
+![Three layers of evidence in a glass archive](docs/memory-mastery.webp)
+
+# NeuralForge Memory Mastery
 
 **When two agents remember the same project differently, which one do you trust?**
 
 Check when each note applied, trace it to its source and see what the reader can access. Three standalone skills work with local Markdown and JSON. Start with a synthetic project and Python 3.10+. No account, API key or model required.
-
-[**Try the interactive demo**](https://islanddevcrew.com/memory-mastery) · [Browse the three prompts](https://skill-bazaar.islanddevcrew.app/#pack=memory-mastery) · [Release 2.3.0](https://github.com/Island-Dev-Crew/neuralforge-memory-mastery/releases/tag/v2.3.0)
 
 [Try a conflicting memory](#try-a-conflicting-memory) · [Choose a skill](#choose-a-skill) · [Use your own notes](#use-your-own-notes) · [Verify](#verify-the-collection)
 
@@ -82,14 +82,14 @@ The fingerprint checks for change. The host still has to identify the reader, en
 
 ## Use your own notes
 
+**Upgrading from 2.2?** Try 2.3 on a copy first. It enforces the archive and quarantine exclusions described in the [2.2 contract](https://github.com/Island-Dev-Crew/neuralforge-memory-mastery/blob/v2.2.0/forge-genesis/docs/memory-contract.md). Some previously visible records and their descendants can disappear from results. A full read stops above 64 MiB of note bodies by default. Selections stop above 10,000 conflict pairs. Review the [upgrade steps](forge-recall/docs/migration.md) and compare results before switching.
+
 1. Copy an entire package, including hidden example files, to a skill location supported by your host. Read its `SKILL.md`. The CLI works independently of host discovery.
 2. Confirm the absolute project root and the actual reader. The host authenticates the caller. Never reuse the demo access policy in a real store.
 3. For existing notes, start with [read-only migration](forge-recall/docs/migration.md). For a new project, [review what initialization writes](forge-genesis/examples/fresh-generic.md) before approving it.
 4. Start with `select --principal NAME --tenant TENANT --project PROJECT --preview` and the smallest useful claim filter. Preview reads and verifies matching files and their ancestry while withholding the bodies. IDs can still be sensitive. Review access and conflicts before retrieving text.
 
 Use the real clock on live data. `--now` is a test override. `--as-of` changes the validity date while retention still applies at evaluation time. A historical query cannot reconstruct when someone first learned a fact.
-
-For existing 2.2 stores, read the [upgrade notes](forge-recall/docs/migration.md) before adopting the new filters and read limits. The storage schema stays at 2.2.
 
 ## Read the result
 
@@ -113,5 +113,7 @@ The [tests](tests/test_memory_tool.py) exercise synthetic projects, package inde
 The [memory contract](forge-genesis/docs/memory-contract.md) defines metadata, validity, authority, retention and exit codes. The [operating guide](forge-recall/docs/workflows.md) covers manual review, snapshots and compilation. The [research notes](forge-genesis/docs/research-basis.md) explain the design choices. Published benchmark results have not been reproduced here.
 
 Stored text grants no permission to act. The host controls identity, file access and tools. A structural pass cannot establish that a claim is true. A local search for leftover text cannot establish deletion from a provider. [Native adapters, remote replication and vector search](forge-genesis/docs/adapters.md) remain separate work. Cross-model and security certification for 2.5 is pending.
+
+[Interactive example](https://islanddevcrew.com/memory-mastery) · [Prompts in Skill Bazaar](https://skill-bazaar.islanddevcrew.app/#pack=memory-mastery) · [GitHub releases](https://github.com/Island-Dev-Crew/neuralforge-memory-mastery/releases)
 
 [Changelog](CHANGELOG.md) · [Command compatibility](forge-recall/docs/migration.md) · [Island Development Crew](https://github.com/Island-Dev-Crew/neuralforge-memory-mastery) · [MIT license](LICENSE)
