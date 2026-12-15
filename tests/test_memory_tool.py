@@ -384,7 +384,89 @@ class MemoryContractTests(unittest.TestCase):
         self.assertEqual(result["error"], "conflict_pair_limit")
         self.assertNotIn("selected_ids", result)
         self.assertNotIn("conflict_candidates", result)
-        self.assertEqual(self.run_tool("audit", expected=2)["error"], "conflict_pair_limit")
+        result = self.run_tool("select", "--principal", "alice", expected=2)
+        self.assertEqual(result["error"], "conflict_pair_limit")
+        self.assertNotIn("selected", result)
+        audit = self.run_tool("audit", expected=1)
+        self.assertEqual(audit["status"], "structural_checks_passed")
+        self.assertEqual(audit["records_checked"], 142)
+        self.assertEqual(audit["conflict_status"], "incomplete")
+        self.assertEqual(audit["conflict_error"], "conflict_pair_limit")
+        self.assertEqual(audit["conflict_pair_count"], 10011)
+        self.assertNotIn("conflict_candidates", audit)
+        self.assertNotIn("note-0", json.dumps(audit))
+        (self.root / "memory/wiki/note-0.md").write_text("changed")
+        invalid = self.run_tool("audit", expected=2)
+        self.assertEqual(invalid["error"], "content_hash_mismatch")
+        self.assertNotIn("conflict_status", invalid)
+
+    def test_conflict_boundary_preserves_exact_count_without_order_bias(self):
+        for i in range(200):
+            self.unit(f"note-{i}", text="first" if i % 2 else "second")
+        audit = self.run_tool("audit")
+        self.assertEqual(audit["conflict_status"], "complete")
+        self.assertEqual(audit["conflict_pair_count"], 10000)
+        self.assertEqual(len(audit["conflict_candidates"]), 10000)
+        self.assertNotIn("conflict_error", audit)
+        self.unit("additional", text="third")
+        self.unit("unrelated", attribute="different")
+        self.unit("other-scope", scope={"tenant": "b", "project": "demo"})
+        over = self.run_tool("audit", expected=1)
+        self.assertEqual(over["conflict_pair_count"], 10200)
+        self.assertNotIn("conflict_candidates", over)
+        scoped = self.run_tool("select", "--preview", "--principal", "alice", "--attribute", "different")
+        self.assertEqual(scoped["selected_ids"], ["unrelated"])
+
+    def test_only_admin_receives_path_exclusion_counts(self):
+        args = ["--principal", "alice", "--preview", "--subject", "specific"]
+        before = self.run_tool("select", *args)
+        self.unit("root", document="memory/Archive/root.md", subject="specific")
+        self.unit("child", derived_from=["root"], root_ids=["root"], subject="specific")
+        self.unit("grandchild", derived_from=["child"], root_ids=["root"], subject="specific")
+        self.unit("inactive", document="memory/Archive/inactive.md", status="quarantined")
+        self.unit("other", document="life/quarantine/other.md", scope={"tenant": "b", "project": "demo"})
+        after = self.run_tool("select", *args)
+        self.assertEqual(before, after)
+        self.assertIn("archive", after["exclusion_policy"])
+        self.assertIn("quarantine", after["exclusion_policy"])
+        self.assertNotIn("directory_exclusions", after)
+        audit = self.run_tool("audit")
+        self.assertEqual(audit["directory_exclusions"], {"direct": 2, "derived": 2})
+        self.assertNotIn("grandchild", json.dumps(audit))
+
+    def test_compilation_explains_path_exclusions_without_disclosing_hidden_ids(self):
+        self.unit("private-source", document="memory/Quarantine/private.md")
+        self.unit("private-child", document="memory/logs/hidden.md",
+                  derived_from=["private-source"], root_ids=["private-source"])
+        empty = self.run_tool("prepare", "--principal", "alice", expected=2)
+        self.assertEqual(empty["error"], "no_eligible_captures")
+        self.unit("live", document="memory/logs/live.md")
+        prepared = self.run_tool("prepare", "--principal", "alice")
+        self.assertEqual(prepared["input_ids"], ["live"])
+        args = ["--principal", "alice", "--batch", prepared["batch_id"], "--outputs"]
+        invalid = self.run_tool("accept", *args, "private-child", expected=2)
+        self.assertEqual(invalid["error"], "invalid_outputs")
+        self.unit("derived", derived_from=["live"], root_ids=["live"])
+        accepted = self.run_tool("accept", *args, "derived")
+        for result in (empty, prepared, invalid, accepted):
+            self.assertIn("quarantine", result["exclusion_policy"])
+            self.assertNotIn("private-", json.dumps(result))
+            self.assertNotIn("directory_exclusions", result)
+
+    def test_audit_aliases_propagate_both_structural_and_conflict_results(self):
+        for i in range(142):
+            self.unit(f"note-{i}", text=str(i), valid_from="2000-01-01T00:00:00Z")
+        for package, script in [("forge-genesis", "activate.sh"), ("forge-genesis", "vmg-check.sh"),
+                                ("forge-hivemind", "conflict-report.sh"), ("forge-recall", "lint.sh"),
+                                ("forge-recall", "hygiene-lint.sh")]:
+            result = subprocess.run(["bash", str(REPO / package / "scripts" / script), str(self.root)],
+                                    capture_output=True)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            receipt = json.loads(result.stdout)
+            self.assertEqual(receipt["status"], "structural_checks_passed")
+            self.assertEqual(receipt["conflict_status"], "incomplete")
+            self.assertEqual(receipt["conflict_pair_count"], 10011)
+            self.assertNotIn("conflict_candidates", receipt)
 
     def test_matching_content_and_separate_projects_are_not_conflicts(self):
         self.policy["principals"]["alice"].append({"tenant": "a", "project": "other"})
@@ -757,6 +839,11 @@ class MemoryContractTests(unittest.TestCase):
             entry = (directory / "SKILL.md").read_text()
             self.assertTrue(entry.startswith(f"---\nname: {package}\ndescription: "))
             self.assertLessEqual(len(entry.splitlines()), 70)
+            for command in ("snapshot", "registry-init", "forget", "prepare", "accept", "audit", "select"):
+                self.assertIn(command, entry)
+            contract = (directory / "docs/memory-contract.md").read_text()
+            self.assertIn("`evidence_selected`", contract)
+            self.assertIn("`conflict_status`", contract)
             self.assertTrue((directory / "agents/openai.yaml").is_file())
             for doc in directory.rglob("*.md"):
                 content = doc.read_text()

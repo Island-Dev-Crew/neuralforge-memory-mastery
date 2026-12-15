@@ -4,7 +4,7 @@
 
 Keep your existing `2.2` sidecars, principal policy and compile manifests. Replace only the reviewed package, preserving old copies outside the live store. No record conversion is required. Existing CLI commands still work. Check scripts that parse receipts for new fields and the `2.3.0` helper version.
 
-Review active notes beneath archive or quarantine directories. They and their descendants are now excluded from selection. Historical conflicts use event time. More than 10,000 conflict pairs or 64 MiB of matched text on a full read stop the result. Use scoped [preview and read](memory-contract.md#preview-and-read) before retrieving larger stores.
+With administrative authorization, check the [audit receipt](memory-contract.md#reading-an-administrative-audit) for `directory_exclusions`. Review active notes beneath archive or quarantine directories. They and their descendants are now excluded from selection and compilation. Historical conflicts use event time. More than 10,000 conflict pairs or 64 MiB of matched text stop a full read. Use scoped [preview and read](memory-contract.md#preview-and-read) before retrieving larger stores. The administrative audit retains the structural result and exact conflict count on pair overflow, omits the list and exits 1.
 
 ## From 2.0/2.1
 

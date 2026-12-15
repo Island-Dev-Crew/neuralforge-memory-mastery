@@ -43,9 +43,11 @@ Selection returns eligible records in stable ID order. Use `--subject` and `--at
 
 Directory components named `archive` or `quarantine` under either `memory/` or `life/` are excluded at any depth, ignoring case. This also excludes notes derived from them. Audit and residue checks still cover stored bytes in those directories.
 
+Only the administrative audit reports `directory_exclusions`. It counts otherwise eligible current records in excluded directories as `direct` and records outside them affected through derivation as `derived`. A record blocked by status, time or another ineligible ancestor does not count. The fixed `exclusion_policy` reminder on scoped selection and compilation reveals neither excluded identifiers nor whether a matching hidden record exists.
+
 ### Preview and read
 
-`--preview` returns `selected_ids`, deduplicated `root_evidence_ids`, conflict pairs and receipt metadata. It omits record text, paths and source references. Add `--lineage` to see direct parent IDs and root IDs for each match without its prose. Keep IDs, sizes and fingerprints private. Preview returns `preview` for matches or `insufficient_evidence` for none. Both exit 0. Denied readers receive neither IDs nor a fingerprint. Full selection returns `selected` including note content and metadata.
+`--preview` returns `selected_ids`, deduplicated `root_evidence_ids`, conflict pairs and receipt metadata. It omits record text, paths and source references. Add `--lineage` to see direct parent IDs and root IDs for each match without its prose. Keep IDs, sizes and fingerprints private. Matches have status `preview` in a preview or `evidence_selected` for a full read. Full reads place records with their content and metadata in the `selected` array. Either mode returns `insufficient_evidence` for no matches. All three statuses exit 0. Denied readers receive neither IDs nor a fingerprint.
 
 | Field | How to use it |
 | --- | --- |
@@ -65,7 +67,19 @@ Supersession requires the same tenant/project/subject/attribute, increasing vers
 
 Two eligible records in the same tenant and project with the same subject and attribute but different document hashes are conflict *candidates*. Compare the selected view at `as_of`, including eligible superseded records on historical queries. `evaluated_at` records the retention clock. Administrative audit checks every body and reports current conflict candidates with eligible ancestry across all scopes.
 
-Formatting differences can trigger a pair. Differently keyed contradictions can escape it. Review the underlying evidence or abstain. To bound the size of a receipt, a run that would emit more than 10,000 pairs returns `conflict_pair_limit` (exit 2) with no partial result. Narrow a selection by claim or review the store with its owner.
+Formatting differences can trigger a pair. Differently keyed contradictions can escape it. Review the underlying evidence or abstain. Above 10,000 pairs, `select` returns `conflict_pair_limit` (exit 2) with no partial result. Narrow the scope or claim if possible.
+
+### Reading an administrative audit
+
+Audit checks every record and body before counting pairs. An invalid record still fails with exit 2. For a nonempty, structurally valid store, `status` is `structural_checks_passed`. Inspect `conflict_status` separately.
+
+| Conflict result | Receipt | Exit |
+| --- | --- | --- |
+| `complete` | `conflict_pair_count` and the complete `conflict_candidates` list, including an empty list if none | 0 |
+| `incomplete` | Exact count above 10,000, `conflict_error` of `conflict_pair_limit` and no pair list | 1 |
+| `not_evaluated` | Empty store, overall `status` of `incomplete` | 1 |
+
+The same results apply to the administrative shell aliases. A missing list is never evidence of zero conflicts. To investigate, use authorized scoped previews. If a single claim exceeds the limit, have the owner inspect the source records before accepting any conclusion.
 
 Derived records cannot raise authority or extend a parent's retention; exact scope must be preserved. Unknown/external/assistant origins are context-only. Derived root IDs are deduplicated, so repeated summaries do not become independent corroboration. Root IDs are asserted evidence handles, not independently authenticated sources.
 

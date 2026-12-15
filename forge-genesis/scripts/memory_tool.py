@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
 import hashlib
+from itertools import combinations
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -22,6 +23,10 @@ SCHEMA = "2.2"
 SIDECAR = ".memory.json"
 MAX_BYTES = 4 * 1024 * 1024
 MAX_BODY_BYTES = 64 * 1024 * 1024
+MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024
+SHA256 = re.compile("[a-f0-9]{64}")
+EXCLUSION_POLICY = ("Records inside archive or quarantine directories and their descendants "
+                    "are excluded. Ask an administrator to review the audit counts.")
 MAX_FILES = 10000
 MAX_CONFLICT_PAIRS = 10000
 MAX_LINEAGE_DEPTH = 128
@@ -257,7 +262,7 @@ def validate_record(r):
     need(identifier(r["id"]) and nonempty(r["written_by"]), "invalid_attribution")
     need(nonempty(r["subject"]) and nonempty(r["attribute"]), "invalid_claim_key")
     need(isinstance(r["content_sha256"], str)
-         and re.fullmatch("[a-f0-9]{64}", r["content_sha256"]), "invalid_content_hash")
+         and SHA256.fullmatch(r["content_sha256"]), "invalid_content_hash")
     need(r["memory_kind"] in ("fact", "event", "preference", "procedure", "decision", "lesson"), "invalid_kind")
     need(r["epistemic_status"] in ("observed", "user_stated", "inferred", "unresolved", "unknown"), "invalid_epistemic_status")
     need(scope_ok(r["scope"]), "invalid_scope")
@@ -325,13 +330,11 @@ def scope_key(scope):
     return scope["tenant"], scope["project"]
 
 
-def eligible(r, scopes, now, as_of, historical):
+def eligible(r, scopes, now, moment):
+    as_of = moment or now
     if scopes is not None and scope_key(r["scope"]) not in scopes:
         return False
-    if r["status"] not in ({"active", "superseded"} if historical else {"active"}):
-        return False
-    if any(part.casefold() in {"archive", "quarantine"}
-           for part in PurePosixPath(r["document"]).parts[1:-1]):
+    if r["status"] not in ({"active", "superseded"} if moment is not None else {"active"}):
         return False
     if r["retention_until"] and stamp(r["retention_until"]) <= now:
         return False
@@ -342,14 +345,30 @@ def eligible(r, scopes, now, as_of, historical):
     return True
 
 
-def eligible_records(records, scopes, now, moment, historical):
+def eligible_records(records, scopes, now, moment=None):
     """Apply one event clock to every record and its complete ancestry."""
     @lru_cache(maxsize=None)
-    def usable(uid):
+    def disposition(uid):
         r = records[uid]
-        return (eligible(r, scopes, now, moment, historical)
-                and all(usable(parent) for parent in r["derived_from"]))
-    return [r for uid, r in sorted(records.items()) if usable(uid)]
+        if not eligible(r, scopes, now, moment):
+            return "ineligible"
+        parents = {disposition(parent) for parent in r["derived_from"]}
+        if "ineligible" in parents:
+            return "ineligible"
+        if any(part.casefold() in {"archive", "quarantine"}
+               for part in PurePosixPath(r["document"]).parts[1:-1]):
+            return "direct"
+        return "derived" if parents & {"direct", "derived"} else "eligible"
+
+    selected = []
+    excluded = {"direct": 0, "derived": 0}
+    for uid, row in sorted(records.items()):
+        outcome = disposition(uid)
+        if outcome == "eligible":
+            selected.append(row)
+        elif outcome in excluded:
+            excluded[outcome] += 1
+    return selected, excluded
 
 
 def eligible_selection(store, principal, scope=None, moment=None):
@@ -359,7 +378,8 @@ def eligible_selection(store, principal, scope=None, moment=None):
     if not scopes:
         return None, {}
     records = store.records()
-    return eligible_records(records, scopes, store.now, moment or store.now, moment is not None), records
+    selected, _ = eligible_records(records, scopes, store.now, moment)
+    return selected, records
 
 
 def select_records(store, principal):
@@ -370,7 +390,7 @@ def select_records(store, principal):
     return selected, records
 
 
-def select(store, args):
+def selection_filters(args):
     moment = stamp(args.as_of) if args.as_of is not None else None
     scope = None
     if args.tenant is not None or args.project is not None:
@@ -380,19 +400,16 @@ def select(store, args):
         need(value is None or nonempty(value), "invalid_claim_filter")
     need(not args.lineage or args.preview, "lineage_requires_preview")
     if args.expect_selection is not None:
-        need(re.fullmatch("[a-f0-9]{64}", args.expect_selection), "invalid_selection_hash")
+        need(SHA256.fullmatch(args.expect_selection), "invalid_selection_hash")
     limit = None if args.preview else MAX_BODY_BYTES
     if args.max_bytes is not None:
         need(re.fullmatch("[1-9][0-9]{0,7}", args.max_bytes)
              and int(args.max_bytes) <= MAX_BODY_BYTES, "invalid_byte_limit")
         limit = int(args.max_bytes)
-    eligible_rows, records = eligible_selection(store, args.principal, scope, moment)
-    if eligible_rows is None:
-        return receipt(store, status="denied"), 1
-    selected = [r for r in eligible_rows
-                if (args.subject is None or r["subject"] == args.subject)
-                and (args.attribute is None or r["attribute"] == args.attribute)]
+    return moment, scope, limit
 
+
+def supporting_ids(selected, records):
     # Narrowing the answer must never drop checks on the evidence it uses.
     required = {r["id"] for r in selected}
     pending = list(required)
@@ -401,6 +418,18 @@ def select(store, args):
             if parent not in required:
                 required.add(parent)
                 pending.append(parent)
+    return required
+
+
+def select(store, args):
+    moment, scope, limit = selection_filters(args)
+    eligible_rows, records = eligible_selection(store, args.principal, scope, moment)
+    if eligible_rows is None:
+        return receipt(store, status="denied"), 1
+    selected = [r for r in eligible_rows
+                if (args.subject is None or r["subject"] == args.subject)
+                and (args.attribute is None or r["attribute"] == args.attribute)]
+    required = supporting_ids(selected, records)
     # Bind a review to this exact query and its evidence, excluding display
     # choices and the ticking live clock. Re-evaluate eligibility on every call.
     query = {"principal": args.principal, "scope": scope,
@@ -411,7 +440,8 @@ def select(store, args):
     signature = digest(encoded(query))
     if args.expect_selection is not None:
         need(signature == args.expect_selection, "selection_changed")
-    conflicts = conflict_candidates(selected)
+    _, conflicts = conflict_report(selected)
+    need(conflicts is not None, "conflict_pair_limit")
     body_bytes = 0
     rows = []
     for r in selected:
@@ -445,19 +475,45 @@ def receipt(store, **fields):
             "certification": "not_performed", **fields}
 
 
-def conflict_candidates(records):
-    """Compare only the already eligible rows, including historical ones."""
+def conflict_report(records):
+    """Count exact candidate pairs in one pass, then list all or none."""
     groups = {}
-    pairs = []
+    sizes = {}
+    count = 0
     for row in records:
         key = (scope_key(row["scope"]), row["subject"], row["attribute"])
         by_hash = groups.setdefault(key, {})
-        for other_hash, ids in by_hash.items():
-            if other_hash != row["content_sha256"]:
-                need(len(pairs) + len(ids) <= MAX_CONFLICT_PAIRS, "conflict_pair_limit")
-                pairs.extend([uid, row["id"]] for uid in ids)
-        by_hash.setdefault(row["content_sha256"], []).append(row["id"])
-    return sorted(pairs)
+        same = by_hash.setdefault(row["content_sha256"], [])
+        # Each earlier record for this claim with different bytes adds a pair.
+        prior = sizes.get(key, 0)
+        count += prior - len(same)
+        sizes[key] = prior + 1
+        same.append(row["id"])
+    if count > MAX_CONFLICT_PAIRS:
+        return count, None
+    pairs = []
+    for by_hash in groups.values():
+        for left, right in combinations(by_hash.values(), 2):
+            pairs.extend(sorted((a, b)) for a in left for b in right)
+    return count, sorted(pairs)
+
+
+def audit(store):
+    records = store.records()
+    for record in records.values():
+        store.body(record)
+    # Only this administrative command reports counts across all scopes.
+    current, excluded = eligible_records(records, None, store.now)
+    count, pairs = conflict_report(current)
+    result = receipt(store, status="structural_checks_passed" if records else "incomplete",
+                     records_checked=len(records), directory_exclusions=excluded,
+                     conflict_pair_count=count, not_checked=NOT_CHECKED)
+    if pairs is None:
+        result.update(conflict_status="incomplete", conflict_error="conflict_pair_limit",
+                      conflict_pair_limit=MAX_CONFLICT_PAIRS)
+        return result, 1
+    result.update(conflict_status="complete" if records else "not_evaluated", conflict_candidates=pairs)
+    return result, 0 if records else 1
 
 
 def fingerprint(record):
@@ -483,7 +539,7 @@ def prepare(store, principal):
 
 
 def accept(store, principal, batch, output_ids):
-    need(bool(re.fullmatch("[a-f0-9]{64}", batch)), "invalid_batch_id")
+    need(SHA256.fullmatch(batch), "invalid_batch_id")
     selected, records = select_records(store, principal)
     if selected is None:
         return receipt(store, status="denied"), 1
@@ -627,7 +683,7 @@ def snapshot(store):
     for path in store.files(tiers):
         data = store.read(path)
         total += len(data)
-        need(total <= 64 * 1024 * 1024, "snapshot_size_limit")
+        need(total <= MAX_SNAPSHOT_BYTES, "snapshot_size_limit")
         sources[path] = data
     need(bool(sources), "empty_snapshot")
     # Preflight data before creating any backup; no recursive backups of backups.
@@ -699,14 +755,7 @@ def execute(args):
     if args.command == "registry-init":
         return registry_init(store, args.principal, args.runtime)
     if args.command == "audit":
-        records = store.records()
-        for r in records.values():
-            store.body(r)
-        # Only the administrative audit spans all scopes.
-        current = eligible_records(records, None, store.now, store.now, False)
-        return receipt(store, status="structural_checks_passed" if records else "incomplete",
-                       records_checked=len(records), conflict_candidates=conflict_candidates(current),
-                       not_checked=NOT_CHECKED), 0 if records else 1
+        return audit(store)
     if args.command == "select":
         return select(store, args)
     if args.command == "prepare":
@@ -731,18 +780,19 @@ def main():
     registry_parser.add_argument("--runtime", required=True)
     init = sub.add_parser("init", help="Create a fresh deny-by-default local layout")
     init.add_argument("--plan", action="store_true", help="Show proposed paths without writing anything")
-    sub.add_parser("audit", help="Read-only structural validation; no governance certification")
-    select = sub.add_parser("select", help="Filter by principal, state and time before reading body")
-    select.add_argument("--principal", required=True)
-    select.add_argument("--tenant", help="Exact authorized tenant, requires --project")
-    select.add_argument("--project", help="Exact authorized project, requires --tenant")
-    select.add_argument("--as-of", help="Historical event time; retention still checked against --now")
-    select.add_argument("--subject", help="Exact, case-sensitive subject")
-    select.add_argument("--attribute", help="Exact, case-sensitive attribute")
-    select.add_argument("--preview", action="store_true", help="Verify matches and show IDs without record text")
-    select.add_argument("--lineage", action="store_true", help="Map parents and roots by ID during --preview")
-    select.add_argument("--expect-selection", metavar="HASH", help="Require the reviewed selection_sha256")
-    select.add_argument("--max-bytes", metavar="N", help="Limit total matched UTF-8 body bytes (1 to 67108864)")
+    sub.add_parser("audit", help="Check all scopes and report structural and conflict results separately",
+                   description="Administrative read of all records. Incomplete conflict lists exit 1.")
+    reader = sub.add_parser("select", help="Filter by principal, state and time before reading body")
+    reader.add_argument("--principal", required=True)
+    reader.add_argument("--tenant", help="Exact authorized tenant, requires --project")
+    reader.add_argument("--project", help="Exact authorized project, requires --tenant")
+    reader.add_argument("--as-of", help="Historical event time; retention still checked against --now")
+    reader.add_argument("--subject", help="Exact, case-sensitive subject")
+    reader.add_argument("--attribute", help="Exact, case-sensitive attribute")
+    reader.add_argument("--preview", action="store_true", help="Verify matches and show IDs without record text")
+    reader.add_argument("--lineage", action="store_true", help="Map parents and roots by ID during --preview")
+    reader.add_argument("--expect-selection", metavar="HASH", help="Require the reviewed selection_sha256")
+    reader.add_argument("--max-bytes", metavar="N", help="Limit total matched UTF-8 body bytes (1 to 67108864)")
     prepare_parser = sub.add_parser("prepare", help="Create an idempotent source manifest; does not accept extraction")
     prepare_parser.add_argument("--principal", required=True)
     accept_parser = sub.add_parser("accept", help="Accept checked derived outputs; no LLM execution")
@@ -756,10 +806,14 @@ def main():
     sub.add_parser("migrate", help="Read-only legacy-sidecar proposal; never apply or invent consent")
     args = parser.parse_args()
     try:
-        result, code = execute(args)
+        try:
+            result, code = execute(args)
+        except ContractError as exc:
+            result, code = {"status": "invalid", "error": str(exc), "certification": "not_performed"}, 2
+        # A constant reminder cannot reveal the existence of hidden evidence.
+        if args.command in ("select", "prepare", "accept") and result["status"] != "denied":
+            result["exclusion_policy"] = EXCLUSION_POLICY
         payload = encoded(result)
-    except ContractError as exc:
-        payload, code = encoded({"status": "invalid", "error": str(exc), "certification": "not_performed"}), 2
     except (OSError, RecursionError, TypeError, KeyError, ValueError, OverflowError):
         payload, code = encoded({"status": "invalid", "error": "unreadable_or_invalid_input",
                                  "certification": "not_performed"}), 2

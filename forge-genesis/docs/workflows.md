@@ -26,6 +26,8 @@ Stop on denial, invalid data or insufficient evidence. For conflicts, name the s
 
 Use `--as-of` after `select` for historical event validity. Only use `--now` before the command for synthetic tests. It overrides the clock that enforces retention. Integrations must prevent callers from changing that clock or accessing files outside their grants.
 
+For unexpectedly missing records, ask the administrator to inspect the [audit receipt](memory-contract.md#reading-an-administrative-audit) and directory exclusion counts. The same exclusions apply to selection and compilation. Check `conflict_status` separately from structural status. An incomplete pair list exits 1. Resolve any outstanding evidence review before compilation.
+
 ## Compilation
 
 1. Confirm authority over **all** grants for the named principal. Run `python3 PACKAGE/scripts/memory_tool.py --root /absolute/workspace prepare --principal NAME` only with owner approval.

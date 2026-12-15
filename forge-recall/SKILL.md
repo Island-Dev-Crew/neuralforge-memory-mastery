@@ -21,9 +21,17 @@ python3 scripts/memory_tool.py --root /absolute/workspace select \
 2. For a preview request, return the date, IDs, conflict pairs and `body_bytes` without note text.
 3. If text is needed and authorized, replace `--preview` with `--expect-selection HASH --max-bytes N`. Use the reviewed `selection_sha256` and the task's note budget. On change, preview again. On overflow, narrow the claim with the owner. Cite the date, record IDs and roots. Leave unresolved claims open.
 
+## Other commands
+
+Run `python3 scripts/memory_tool.py --help` for the command list. Use [workflows](docs/workflows.md) for arguments and approval steps.
+
+- Check permitted evidence with `select --preview`. For an authorized all-scope `audit`, inspect both structural and conflict status. An incomplete conflict list exits 1.
+- Review existing notes with `migrate` or check literal residue with `forget --needle-stdin`. Neither command edits the store.
+- With explicit approval, `snapshot` copies local bytes and `registry-init` registers a pending observer without grants. For compilation, `prepare` writes a manifest. Use `accept` only after reviewing the proposed extraction.
+
 ## Boundaries and completion
 
 - Verify the requested scope against the [local contract](docs/memory-contract.md). Reserve all-scope `audit`, `migrate` and `forget` for authorized administrative work. Never widen a denied query automatically.
 - Obtain owner approval for initialization, policy changes, snapshots, derived writes, acceptance, deletion, integration or export. Preserve original bytes and unrelated agent rules.
 - Report the exact status, checks, written paths, limits and next owner decision. Treat IDs and fingerprints as private. A conflict pair flags different bytes. Ask for sources or abstain when the evidence is inconclusive.
-- Use [workflows](docs/workflows.md) for less common operations. Read [adapter limits](docs/adapters.md) before any host integration and [research notes](docs/research-basis.md) for source claims. Local checks establish no authenticated identity, semantic truth, runtime enforcement, remote erasure or cross-model certification.
+- Read [adapter limits](docs/adapters.md) before any host integration and [research notes](docs/research-basis.md) for source claims. Local checks establish no authenticated identity, semantic truth, runtime enforcement, remote erasure or cross-model certification.
