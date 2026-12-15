@@ -16,7 +16,7 @@ Check when each note applied, trace it to its source and see what the reader can
 | **An old note** may have gone stale. | [Forge Recall](forge-recall/README.md) previews an exact claim at a given date or proposes a migration without changing the originals. |
 | **Two agents disagree** or cite the same source. | [Forge Hivemind](forge-hivemind/README.md) surfaces competing records and shows which original sources they share. |
 
-Each package includes its own copy of the same Python helper, documentation and synthetic data. Install just the one you need.
+Each package includes the same Python helper, its own instructions and a sample workspace. Hivemind adds the two August observations for the example below. Install just the package you need.
 
 ## Try a conflicting memory
 
@@ -85,9 +85,11 @@ The fingerprint checks for change. The host still has to identify the reader, en
 1. Copy an entire package, including hidden example files, to a skill location supported by your host. Read its `SKILL.md`. The CLI works independently of host discovery.
 2. Confirm the absolute project root and the actual reader. The host authenticates the caller. Never reuse the demo access policy in a real store.
 3. For existing notes, start with [read-only migration](forge-recall/docs/migration.md). For a new project, [review what initialization writes](forge-genesis/examples/fresh-generic.md) before approving it.
-4. Use `select --principal NAME --preview` with the smallest useful claim filter. Preview reads and verifies matching files and their ancestry while withholding the bodies. IDs can still be sensitive. Review access and conflicts before retrieving text.
+4. Start with `select --principal NAME --tenant TENANT --project PROJECT --preview` and the smallest useful claim filter. Preview reads and verifies matching files and their ancestry while withholding the bodies. IDs can still be sensitive. Review access and conflicts before retrieving text.
 
 Use the real clock on live data. `--now` is a test override. `--as-of` changes the validity date while retention still applies at evaluation time. A historical query cannot reconstruct when someone first learned a fact.
+
+For existing 2.2 stores, read the [upgrade notes](forge-recall/docs/migration.md) before adopting the new filters and read limits. The storage schema stays at 2.2.
 
 ## Read the result
 
