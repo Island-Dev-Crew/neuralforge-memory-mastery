@@ -1,6 +1,10 @@
-# NeuralForge Memory Mastery
+# ![NeuralForge Memory Mastery](docs/memory-mastery.webp)
 
-**What did the agent know, when was it valid, and which notes back it up?** Ask those questions before letting a saved note influence the next decision. Three standalone skills work with local Markdown files and JSON metadata. You choose which project and reader to use.
+**When two agents remember the same project differently, which one do you trust?**
+
+Check when each note applied, trace it to its source and see what the reader can access. Three standalone skills work with local Markdown and JSON. Start with a synthetic project and Python 3.10+. No account, API key or model required.
+
+[**Try the interactive demo**](https://islanddevcrew.com/memory-mastery) · [Browse the three prompts](https://skill-bazaar.islanddevcrew.app/#pack=memory-mastery) · [Release 2.3.0](https://github.com/Island-Dev-Crew/neuralforge-memory-mastery/releases/tag/v2.3.0)
 
 [Try a conflicting memory](#try-a-conflicting-memory) · [Choose a skill](#choose-a-skill) · [Use your own notes](#use-your-own-notes) · [Verify](#verify-the-collection)
 
@@ -8,7 +12,7 @@
 
 | Your situation | Where to start |
 | --- | --- |
-| **A new project** needs a place to keep decisions. | [Forge Genesis](forge-genesis/README.md) creates an empty store after approval. Every reader starts without access. |
+| **A new project** needs a place to keep decisions. | [Forge Genesis](forge-genesis/README.md) lists the proposed files with `init --plan` and creates a store after approval. Every reader starts without access. |
 | **An old note** may have gone stale. | [Forge Recall](forge-recall/README.md) previews an exact claim at a given date or proposes a migration without changing the originals. |
 | **Two agents disagree** or cite the same source. | [Forge Hivemind](forge-hivemind/README.md) surfaces competing records and shows which original sources they share. |
 
@@ -18,14 +22,14 @@ Each package includes its own copy of the same Python helper, documentation and 
 
 Two observers recorded different colors for the same service in August. A new record took effect in September. What should an agent say about August?
 
-From a trusted checkout, use Python 3.10 or later. The sample runs locally without installing packages, authorizing an agent or reading your personal memory. The commands below use the updated source on this branch. The published 2.2.0 archive predates the preview flags.
+From a trusted checkout, use Python 3.10 or later. The sample runs locally without installing packages, authorizing an agent or reading your personal memory. Use the 2.3.0 source for these examples.
 
 ```sh
 python3 forge-hivemind/scripts/memory_tool.py \
   --root "$PWD/forge-hivemind/examples/sample-workspace" \
   --now 2026-09-10T12:00:00Z select --principal demo-reader \
   --subject synthetic-service --attribute color \
-  --as-of 2026-08-20T00:00:00Z --preview
+  --as-of 2026-08-20T00:00:00Z --preview --lineage
 ```
 
 Look for these fields in the JSON.
@@ -38,7 +42,7 @@ Look for these fields in the JSON.
 }
 ```
 
-The two records disagree. Keep both and ask for the underlying observations. A later note alone cannot settle what happened in August.
+The August notes say [amber](forge-hivemind/examples/sample-workspace/memory/wiki/earlier-a.md) and [green](forge-hivemind/examples/sample-workspace/memory/wiki/earlier-b.md). Keep both and ask for the underlying observations. A later note alone cannot settle what happened in August.
 
 Now ask about September using the same reader.
 
@@ -52,6 +56,29 @@ python3 forge-hivemind/scripts/memory_tool.py \
 You should see only `sample-service` and an empty conflict list. Remove `--preview` on the synthetic example to read the [blue service note](forge-hivemind/examples/sample-workspace/memory/wiki/service.md). Change the reader to `visitor` to see access denied with exit 1.
 
 [Follow the two observations](forge-hivemind/examples/peer-swarm.md) · [Read the metadata](forge-hivemind/examples/sample-workspace/memory/wiki/service.md.memory.json)
+
+## Read only the evidence you reviewed
+
+A preview shows the number of records, body size in bytes, source IDs and a selection fingerprint. It withholds the note text. Keep the fingerprint from a preview you have inspected. If the selection changes, review it again.
+
+```sh
+# Run from the repository root in a POSIX shell.
+service_color() {
+  python3 forge-hivemind/scripts/memory_tool.py \
+    --root "$PWD/forge-hivemind/examples/sample-workspace" \
+    --now 2026-09-10T12:00:00Z select --principal demo-reader \
+    --tenant demo --project sample --subject synthetic-service --attribute color "$@"
+}
+service_color --preview
+```
+
+Paste the `selection_sha256` value into the next command in the same shell. The byte budget applies to the note bodies. Choose a smaller scope if a complete result exceeds your budget.
+
+```sh
+service_color --expect-selection 'REPLACE_WITH_REVIEWED_SHA256' --max-bytes 4096
+```
+
+The fingerprint checks for change. The host still has to identify the reader, enforce permissions and keep retrieved text separate from instructions.
 
 ## Use your own notes
 
